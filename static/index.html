@@ -1,0 +1,2450 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>熊蓋讚3C 廣告監控系統</title>
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- Chart.js DataLabels plugin（在圖表上直接顯示數值）-->
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <!-- marked.js（Markdown 渲染）-->
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+  <style>
+    :root {
+      --primary: #f05b22;   /* 蝦皮橘 */
+      --sidebar-bg: #1e1e2e;
+      --card-shadow: 0 2px 12px rgba(0,0,0,.08);
+    }
+    body { background: #f4f6fb; font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; }
+
+    /* 側邊欄 */
+    #sidebar {
+      width: 220px; min-height: 100vh;
+      background: var(--sidebar-bg); color: #cdd6f4;
+      position: fixed; top: 0; left: 0; z-index: 100;
+      display: flex; flex-direction: column; padding-top: 1rem;
+    }
+    #sidebar .brand { padding: 1rem 1.2rem 1.5rem;
+      font-size: 1rem; font-weight: 700; color: var(--primary); border-bottom: 1px solid #313244; }
+    #sidebar .nav-link { color: #cdd6f4; padding: .65rem 1.2rem; border-radius: 8px; margin: 2px 8px;
+      transition: all .2s; font-size: .9rem; }
+    #sidebar .nav-link:hover, #sidebar .nav-link.active {
+      background: var(--primary); color: #fff; }
+    #sidebar .nav-link i { margin-right: .5rem; }
+
+    /* 主內容區 */
+    #main { margin-left: 220px; padding: 1.5rem 2rem; }
+
+    /* 頁面區塊 */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* KPI 卡片 */
+    .kpi-card { background: #fff; border-radius: 12px;
+      padding: 1.2rem 1.5rem; box-shadow: var(--card-shadow);
+      border-left: 4px solid var(--primary); }
+    .kpi-card .label { font-size: .78rem; color: #888; text-transform: uppercase; letter-spacing: .05em; }
+    .kpi-card .value { font-size: 1.8rem; font-weight: 700; color: #222; }
+    .kpi-card .change { font-size: .8rem; margin-top: .2rem; }
+    .change.up { color: #22c55e; } .change.down { color: #ef4444; }
+
+    /* 圖表卡片 */
+    .chart-card { background: #fff; border-radius: 12px;
+      padding: 1.2rem; box-shadow: var(--card-shadow); }
+    .chart-card h6 { font-size: .85rem; color: #555; margin-bottom: 1rem; }
+
+    /* 商品表格 */
+    .product-table th { font-size: .78rem; color: #888; background: #f8f9fa; }
+    .product-table td { font-size: .85rem; vertical-align: middle; }
+    .roas-badge { display: inline-block; padding: .2rem .6rem; border-radius: 20px; font-size: .75rem; font-weight: 600; }
+    .roas-good { background: #dcfce7; color: #15803d; }
+    .roas-ok   { background: #fef9c3; color: #a16207; }
+    .roas-bad  { background: #fee2e2; color: #dc2626; }
+
+    /* AI 報告 */
+    .ai-report-content { background: #f8f9fa; border-radius: 8px;
+      padding: 1.5rem; font-size: .9rem; line-height: 1.8; }
+    .ai-report-content h2 { font-size: 1.1rem; color: var(--primary); margin-top: 1.2rem; }
+    .ai-report-content h3 { font-size: 1rem; margin-top: 1rem; }
+    .ai-report-content ul { padding-left: 1.5rem; }
+
+    /* 上傳區域 */
+    .upload-zone {
+      border: 2px dashed #ccc; border-radius: 12px; padding: 3rem;
+      text-align: center; cursor: pointer; transition: all .2s; background: #fff;
+    }
+    .upload-zone:hover, .upload-zone.dragover { border-color: var(--primary); background: #fff5f0; }
+    .upload-zone i { font-size: 3rem; color: #ccc; }
+
+    /* 週對比 */
+    .compare-row { display: flex; gap: 1rem; flex-wrap: wrap; }
+    .compare-item { flex: 1; min-width: 140px; background: #fff; border-radius: 10px;
+      padding: 1rem; box-shadow: var(--card-shadow); text-align: center; }
+
+    /* 日期篩選 */
+    .period-btn { border: 1.5px solid #ddd; background: #fff; padding: .3rem .8rem;
+      border-radius: 20px; font-size: .8rem; cursor: pointer; transition: all .2s; color: #444; }
+    .period-btn.active { border-color: var(--primary); background: var(--primary); color: #fff; }
+
+    .text-purple { color: #7c3aed !important; }
+    .text-orange { color: #ea580c !important; }
+
+    /* 比較 delta 標籤 */
+    .delta-up   { color: #16a34a; font-size: .72rem; font-weight: 600; }
+    .delta-down { color: #dc2626; font-size: .72rem; font-weight: 600; }
+    .delta-flat { color: #9ca3af; font-size: .72rem; }
+    .prev-val   { color: #9ca3af; font-size: .72rem; display: block; }
+
+    /* 文案生成結果 */
+    .copy-block { border: 1px solid #e5e7eb; border-radius: 10px; margin-bottom: 14px; overflow: hidden; }
+    .copy-block-header {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #f8f9fa; padding: 8px 14px; border-bottom: 1px solid #e5e7eb;
+    }
+    .copy-block-header .label { font-size: .78rem; font-weight: 600; color: #374151; }
+    .copy-block-body { padding: 12px 14px; font-size: .85rem; line-height: 1.7;
+                       white-space: pre-wrap; color: #1f2937; background: #fff; }
+    .copy-block-body.title-body { font-size: .95rem; font-weight: 500; }
+    .copy-block .tags-wrap { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; }
+    .copy-tag { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
+                border-radius: 20px; font-size: .75rem; padding: .2rem .65rem;
+                cursor: pointer; transition: .12s; }
+    .copy-tag:hover { background: #dbeafe; }
+    .copy-tag.copied { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+    .btn-copy-sm { font-size: .72rem; padding: .2rem .6rem; }
+
+    /* 點擊數警示燈 */
+    .clicks-alert-dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #ef4444;          /* 紅燈：下降 ≥ 15% */
+      margin-right: 5px;
+      vertical-align: middle;
+      flex-shrink: 0;
+      animation: pulse-red 1.8s ease-in-out infinite;
+    }
+    .clicks-alert-dot.clicks-alert-warn {
+      background: #f59e0b;          /* 黃燈：下降 5～15% */
+      animation: pulse-yellow 1.8s ease-in-out infinite;
+    }
+    @keyframes pulse-red {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,.5); }
+      50%       { box-shadow: 0 0 0 4px rgba(239,68,68,0); }
+    }
+    @keyframes pulse-yellow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,.5); }
+      50%       { box-shadow: 0 0 0 4px rgba(245,158,11,0); }
+    }
+
+    /* 載入動畫 */
+    .loading-overlay { display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.4); z-index: 9999;
+      align-items: center; justify-content: center; }
+    .loading-overlay.show { display: flex; }
+    .spinner-box { background: #fff; border-radius: 12px; padding: 2rem 3rem; text-align: center; }
+
+    /* 報表日期快捷鈕 */
+    .date-preset-btn {
+      border: 1.5px solid #ddd; background: #fff; padding: .22rem .55rem;
+      border-radius: 6px; font-size: .78rem; cursor: pointer;
+      transition: all .15s; color: #444; line-height: 1.4;
+    }
+    .date-preset-btn:hover { border-color: var(--primary); color: var(--primary); background: #fff5f0; }
+    .date-preset-btn.active { border-color: var(--primary); background: var(--primary); color: #fff; }
+    /* 整週按鈕：藍色系 */
+    .date-preset-week { border-color: #93c5fd; color: #1d4ed8; background: #eff6ff; }
+    .date-preset-week:hover { border-color: #3b82f6; background: #dbeafe; color: #1d4ed8; }
+    .date-preset-week.active { border-color: #2563eb; background: #2563eb; color: #fff; }
+    .date-preset-week:disabled { opacity: .45; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<!-- 側邊欄 -->
+<div id="sidebar">
+  <div class="brand"><i class="bi bi-bar-chart-fill"></i> 熊蓋讚3C<br><small style="font-weight:400;font-size:.75rem;color:#888">廣告監控系統</small></div>
+  <!-- 目前賣場指示器 -->
+  <div id="store-indicator" style="margin:8px 12px 0;padding:7px 10px;border-radius:8px;
+       background:rgba(255,255,255,.1);cursor:pointer;transition:.15s"
+       onclick="showPage('settings')"
+       title="點擊前往設定切換賣場">
+    <div style="display:flex;align-items:center;gap:7px">
+      <span id="store-color-dot" style="display:inline-block;width:9px;height:9px;
+            border-radius:50%;background:#0ea5e9;flex-shrink:0"></span>
+      <div style="min-width:0">
+        <div id="store-name-label" style="font-size:.82rem;font-weight:600;color:#fff;
+             white-space:nowrap;overflow:hidden;text-overflow:ellipsis">載入中...</div>
+        <div id="store-platform-label" style="font-size:.7rem;color:#aaa;line-height:1.2">－</div>
+      </div>
+      <i class="bi bi-chevron-right" style="font-size:.65rem;color:#aaa;margin-left:auto"></i>
+    </div>
+  </div>
+  <nav class="mt-2 flex-grow-1">
+    <a class="nav-link active" onclick="showPage('dashboard')" href="#"><i class="bi bi-speedometer2"></i>儀表板</a>
+    <a class="nav-link" onclick="showPage('products')" href="#"><i class="bi bi-box-seam"></i>商品成本</a>
+    <a class="nav-link" onclick="showPage('upload')" href="#"><i class="bi bi-file-earmark-excel"></i>Excel 匯入</a>
+    <a class="nav-link" onclick="showPage('ai')" href="#"><i class="bi bi-robot"></i>AI 分析</a>
+    <a class="nav-link" onclick="showPage('settings')" href="#"><i class="bi bi-gear"></i>設定</a>
+  </nav>
+  <!-- 登出按鈕（固定在側邊欄底部）-->
+  <div style="padding:.8rem .8rem 1.2rem">
+    <button onclick="logout()" class="btn btn-sm w-100"
+      style="background:rgba(255,255,255,.08);color:#94a3b8;border:1px solid rgba(255,255,255,.12);
+             border-radius:8px;font-size:.8rem;transition:.15s"
+      onmouseover="this.style.background='rgba(239,68,68,.2)';this.style.color='#fca5a5'"
+      onmouseout="this.style.background='rgba(255,255,255,.08)';this.style.color='#94a3b8'">
+      <i class="bi bi-box-arrow-right me-1"></i>登出
+    </button>
+  </div>
+</div>
+
+<!-- 主內容 -->
+<div id="main">
+
+  <!-- ① 儀表板 -->
+  <div id="page-dashboard" class="page active">
+    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
+      <div>
+        <h4 class="mb-0 fw-bold">廣告儀表板</h4>
+        <small class="text-muted" id="dash-period-label"></small>
+      </div>
+      <!-- 日期篩選列 -->
+      <div class="d-flex flex-column gap-1 align-items-end">
+        <!-- 快速天數 + 自訂按鈕 -->
+        <div class="d-flex gap-1 flex-wrap justify-content-end">
+          <button class="period-btn active" id="dash-d-7"   onclick="setDashDays(7,this)">7天</button>
+          <button class="period-btn"        id="dash-d-30"  onclick="setDashDays(30,this)">30天</button>
+          <button class="period-btn"        id="dash-d-90"  onclick="setDashDays(90,this)">90天</button>
+          <button class="period-btn"        id="dash-d-180" onclick="setDashDays(180,this)">180天</button>
+          <button class="period-btn"        id="dash-d-custom" onclick="toggleDashCustom()">自訂日期</button>
+        </div>
+        <!-- 自訂日期展開列（預設隱藏）-->
+        <div id="dash-custom-panel" class="d-flex align-items-center gap-1 flex-wrap justify-content-end" style="display:none!important">
+          <input type="date" class="form-control form-control-sm" id="dash-start" style="max-width:140px" oninput="onDashRangeChange()" />
+          <span class="text-muted small">～</span>
+          <input type="date" class="form-control form-control-sm" id="dash-end"   style="max-width:140px" oninput="onDashRangeChange()" />
+          <button class="btn btn-sm btn-primary" id="dash-range-apply" onclick="applyDashRange()" disabled>套用</button>
+          <button class="btn btn-sm btn-outline-secondary" onclick="cancelDashCustom()">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI 卡片 -->
+    <div class="row g-3 mb-3" id="kpi-row">
+      <div class="col-6 col-md-4 col-lg-2"><div class="kpi-card">
+        <div class="label">廣告花費</div>
+        <div class="value" id="kpi-spend">—</div>
+      </div></div>
+      <div class="col-6 col-md-4 col-lg-2"><div class="kpi-card">
+        <div class="label">廣告營業額</div>
+        <div class="value" id="kpi-revenue">—</div>
+      </div></div>
+      <div class="col-6 col-md-4 col-lg-2"><div class="kpi-card">
+        <div class="label">平均 ROAS</div>
+        <div class="value" id="kpi-roas">—</div>
+      </div></div>
+      <div class="col-6 col-md-4 col-lg-2"><div class="kpi-card">
+        <div class="label">廣告訂單數</div>
+        <div class="value" id="kpi-orders">—</div>
+      </div></div>
+      <div class="col-6 col-md-4 col-lg-2"><div class="kpi-card">
+        <div class="label">訂單轉換率 CVR</div>
+        <div class="value" id="kpi-cvr">—</div>
+        <div class="small text-muted" style="font-size:.7rem;margin-top:2px">訂單數 ÷ 點擊數</div>
+      </div></div>
+      <div class="col-6 col-md-4 col-lg-2"><div class="kpi-card">
+        <div class="label">估算毛利</div>
+        <div class="value" id="kpi-profit">—</div>
+      </div></div>
+    </div>
+
+    <!-- 趨勢圖 第一列：花費/營業額 + ROAS -->
+    <div class="row g-3 mb-3">
+      <div class="col-12 col-lg-8">
+        <div class="chart-card">
+          <h6><i class="bi bi-graph-up text-warning"></i> 每週花費 vs 每週營業額</h6>
+          <canvas id="trend-chart" height="110"></canvas>
+        </div>
+      </div>
+      <div class="col-12 col-lg-4">
+        <div class="chart-card">
+          <h6><i class="bi bi-speedometer text-info"></i> 每週 ROAS</h6>
+          <canvas id="roas-chart" height="220"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- 趨勢圖 第二列：瀏覽數 + 點擊數 + 點擊率 -->
+    <div class="row g-3 mb-3">
+      <div class="col-12 col-lg-4">
+        <div class="chart-card">
+          <h6><i class="bi bi-eye text-primary"></i> 每週瀏覽數（曝光）</h6>
+          <canvas id="impressions-chart" height="200"></canvas>
+        </div>
+      </div>
+      <div class="col-12 col-lg-4">
+        <div class="chart-card">
+          <h6><i class="bi bi-cursor text-purple"></i> 每週點擊數</h6>
+          <canvas id="clicks-chart" height="200"></canvas>
+        </div>
+      </div>
+      <div class="col-12 col-lg-4">
+        <div class="chart-card">
+          <h6><i class="bi bi-percent text-orange"></i> 每週點擊率（CTR）</h6>
+          <canvas id="ctr-chart" height="200"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- 近期 vs 前期對比 -->
+    <div class="chart-card mb-3">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+        <h6 class="mb-0"><i class="bi bi-arrow-left-right text-success"></i> 近期 vs 前期對比
+          <small class="text-muted fw-normal ms-1" id="compare-period-label"></small>
+        </h6>
+        <!-- 模式切換 -->
+        <div class="d-flex gap-1">
+          <button class="period-btn active" id="cmp-mode-days"  onclick="setCmpMode('days',this)">快速天數</button>
+          <button class="period-btn"        id="cmp-mode-week"  onclick="setCmpMode('week',this)">選週次</button>
+          <button class="period-btn"        id="cmp-mode-range" onclick="setCmpMode('range',this)">自訂區間</button>
+        </div>
+      </div>
+
+      <!-- 子面板 A：快速天數 -->
+      <div id="cmp-panel-days" class="mb-2 d-flex gap-1 flex-wrap">
+        <button class="date-preset-btn active" id="cmp-days-7"  onclick="setCmpDays(7,this)">近7天</button>
+        <button class="date-preset-btn"        id="cmp-days-14" onclick="setCmpDays(14,this)">近14天</button>
+        <button class="date-preset-btn"        id="cmp-days-30" onclick="setCmpDays(30,this)">近30天</button>
+        <button class="date-preset-btn"        id="cmp-days-60" onclick="setCmpDays(60,this)">近60天</button>
+        <button class="date-preset-btn"        id="cmp-days-90" onclick="setCmpDays(90,this)">近90天</button>
+      </div>
+
+      <!-- 子面板 B：選週次（上傳日期） -->
+      <div id="cmp-panel-week" class="mb-2" style="display:none">
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+          <div>
+            <div class="small text-success fw-semibold mb-1">近期週次</div>
+            <select class="form-select form-select-sm" id="cmp-week-curr" style="min-width:210px" onchange="loadComparison()">
+              <option value="">-- 選擇週次 --</option>
+            </select>
+          </div>
+          <div class="text-muted fw-bold" style="padding-top:1.4rem">VS</div>
+          <div>
+            <div class="small text-muted fw-semibold mb-1">前期週次</div>
+            <select class="form-select form-select-sm" id="cmp-week-prev" style="min-width:210px" onchange="loadComparison()">
+              <option value="">-- 選擇週次 --</option>
+            </select>
+          </div>
+          <button class="btn btn-sm btn-outline-secondary" style="margin-top:1.3rem;font-size:.75rem"
+                  onclick="loadCmpWeekOptions()"><i class="bi bi-arrow-clockwise"></i></button>
+        </div>
+      </div>
+
+      <!-- 子面板 C：自訂日期區間 -->
+      <div id="cmp-panel-range" class="mb-2" style="display:none">
+        <div class="d-flex align-items-start gap-3 flex-wrap">
+          <div>
+            <div class="small text-success fw-semibold mb-1">近期</div>
+            <div class="d-flex align-items-center gap-1">
+              <input type="date" class="form-control form-control-sm" id="cmp-curr-start" style="max-width:140px" oninput="onCmpRangeChange()" />
+              <span class="text-muted">～</span>
+              <input type="date" class="form-control form-control-sm" id="cmp-curr-end"   style="max-width:140px" oninput="onCmpRangeChange()" />
+            </div>
+          </div>
+          <div class="text-muted fw-bold" style="padding-top:1.6rem">VS</div>
+          <div>
+            <div class="small text-muted fw-semibold mb-1">前期</div>
+            <div class="d-flex align-items-center gap-1">
+              <input type="date" class="form-control form-control-sm" id="cmp-prev-start" style="max-width:140px" oninput="onCmpRangeChange()" />
+              <span class="text-muted">～</span>
+              <input type="date" class="form-control form-control-sm" id="cmp-prev-end"   style="max-width:140px" oninput="onCmpRangeChange()" />
+            </div>
+          </div>
+          <button class="btn btn-sm btn-primary" style="margin-top:1.4rem" onclick="loadComparison()" id="cmp-range-apply" disabled>套用比較</button>
+        </div>
+      </div>
+
+      <div class="compare-row" id="compare-row">
+        <div class="text-muted small">載入中...</div>
+      </div>
+    </div>
+
+    <!-- 商品排行 -->
+    <div class="chart-card">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+        <div>
+          <h6 class="mb-0"><i class="bi bi-trophy text-warning"></i> 商品廣告表現
+            <small class="text-muted fw-normal ms-1" id="ranking-period-label"></small>
+          </h6>
+        </div>
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+          <!-- 比較開關 -->
+          <div class="form-check form-switch mb-0 d-flex align-items-center gap-1">
+            <input class="form-check-input" type="checkbox" id="compare-toggle" onchange="onCompareToggle()" />
+            <label class="form-check-label small fw-semibold" for="compare-toggle">與前期比較</label>
+          </div>
+          <!-- 排序 -->
+          <select class="form-select form-select-sm w-auto" id="sort-select" onchange="loadRanking()">
+            <option value="roas">依 ROAS</option>
+            <option value="revenue">依營業額</option>
+            <option value="spend">依花費</option>
+            <option value="orders">依訂單數</option>
+            <option value="impressions">依瀏覽數</option>
+            <option value="clicks">依點擊數</option>
+            <option value="ctr">依點擊率 CTR</option>
+            <option value="cvr">依訂單轉換率 CVR</option>
+            <option value="profit">依毛利</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 日期週期篩選列 -->
+      <div class="mb-2 p-2 rounded" style="background:#f8f9fa;border:1px solid #e9ecef">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <!-- 模式切換 -->
+          <div class="d-flex gap-1">
+            <button class="date-preset-btn active" id="rank-mode-days"  onclick="setRankMode('days',this)">快速天數</button>
+            <button class="date-preset-btn"        id="rank-mode-week"  onclick="setRankMode('week',this)">選週次</button>
+            <button class="date-preset-btn"        id="rank-mode-range" onclick="setRankMode('range',this)">自訂區間</button>
+          </div>
+          <div class="vr mx-1"></div>
+
+          <!-- 子面板 A：快速天數 -->
+          <div id="rank-panel-days" class="d-flex gap-1 flex-wrap">
+            <button class="date-preset-btn active" id="rank-d-7"   onclick="setRankDays(7,this)">近7天</button>
+            <button class="date-preset-btn"        id="rank-d-14"  onclick="setRankDays(14,this)">近14天</button>
+            <button class="date-preset-btn"        id="rank-d-30"  onclick="setRankDays(30,this)">近30天</button>
+            <button class="date-preset-btn"        id="rank-d-90"  onclick="setRankDays(90,this)">近90天</button>
+            <button class="date-preset-btn"        id="rank-d-180" onclick="setRankDays(180,this)">近180天</button>
+          </div>
+
+          <!-- 子面板 B：選週次 -->
+          <div id="rank-panel-week" class="d-flex align-items-center gap-2" style="display:none!important">
+            <select class="form-select form-select-sm" id="rank-week-sel" style="min-width:210px" onchange="loadRanking()">
+              <option value="">-- 選擇週次 --</option>
+            </select>
+            <button class="btn btn-sm btn-outline-secondary" onclick="loadRankWeekOptions()" style="font-size:.75rem">
+              <i class="bi bi-arrow-clockwise"></i>
+            </button>
+          </div>
+
+          <!-- 子面板 C：自訂區間 -->
+          <div id="rank-panel-range" class="d-flex align-items-center gap-1" style="display:none!important">
+            <input type="date" class="form-control form-control-sm" id="rank-start" style="max-width:140px" oninput="onRankRangeChange()" />
+            <span class="text-muted">～</span>
+            <input type="date" class="form-control form-control-sm" id="rank-end"   style="max-width:140px" oninput="onRankRangeChange()" />
+            <button class="btn btn-sm btn-primary ms-1" id="rank-range-apply" onclick="loadRanking()" disabled>套用</button>
+          </div>
+        </div>
+      </div>
+      <!-- 週次對比面板（開關打開才顯示）-->
+      <div id="compare-mode-panel" class="mb-2 p-2 rounded" style="display:none;background:#f0f7ff;border:1px solid #bfdbfe">
+        <div class="d-flex align-items-start gap-3 flex-wrap">
+
+          <!-- 週次 A（近期）-->
+          <div style="min-width:180px">
+            <div class="small fw-semibold text-primary mb-1">
+              <i class="bi bi-calendar-check"></i> 比較週（近期）
+            </div>
+            <select class="form-select form-select-sm" id="cmp-curr-date" onchange="loadRanking()">
+              <option value="">-- 選擇週次 --</option>
+            </select>
+          </div>
+
+          <!-- 箭頭 -->
+          <div class="d-flex align-items-center" style="padding-top:1.6rem;font-size:1.2rem;color:#9ca3af">VS</div>
+
+          <!-- 週次 B（前期）-->
+          <div style="min-width:180px">
+            <div class="small fw-semibold text-muted mb-1">
+              <i class="bi bi-calendar"></i> 基準週（前期）
+            </div>
+            <select class="form-select form-select-sm" id="cmp-prev-date" onchange="loadRanking()">
+              <option value="">-- 選擇週次 --</option>
+            </select>
+          </div>
+
+          <!-- 比對結果標籤 -->
+          <div class="ms-auto d-flex flex-column align-items-end justify-content-center" style="padding-top:1.4rem">
+            <span class="small text-muted" id="ranking-compare-label"></span>
+            <button class="btn btn-outline-secondary btn-sm mt-1" style="font-size:.72rem" onclick="refreshDateOptions()">
+              <i class="bi bi-arrow-clockwise"></i> 重新載入週次
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover product-table mb-0" id="ranking-table">
+          <thead id="ranking-thead"><tr>
+            <th>商品名稱</th><th>花費</th><th>營業額</th>
+            <th>ROAS</th><th>訂單</th><th>CTR</th><th>毛利</th>
+          </tr></thead>
+          <tbody id="ranking-body"><tr><td colspan="10" class="text-center text-muted py-4">尚無數據，請先匯入 Excel 報表</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ② 商品成本 -->
+  <div id="page-products" class="page">
+    <h4 class="mb-3 fw-bold">商品成本管理</h4>
+    <div class="alert alert-info small"><i class="bi bi-info-circle"></i>
+      設定每件商品的進貨成本後，系統才能計算正確的廣告毛利。
+    </div>
+    <div class="chart-card">
+      <!-- 工具列：搜尋 + 排序 + 篩選 -->
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <!-- 搜尋框 -->
+          <div class="input-group input-group-sm" style="max-width:220px">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="text" class="form-control" id="cost-search"
+                   placeholder="搜尋商品名稱…" oninput="renderCostTable()" />
+          </div>
+          <!-- 篩選：全部 / 未設定 / 已設定 -->
+          <div class="d-flex gap-1">
+            <button class="date-preset-btn active" id="cost-filter-all"     onclick="setCostFilter('all',this)">全部</button>
+            <button class="date-preset-btn"        id="cost-filter-unset"   onclick="setCostFilter('unset',this)">未設定</button>
+            <button class="date-preset-btn"        id="cost-filter-set"     onclick="setCostFilter('set',this)">已設定</button>
+          </div>
+        </div>
+        <!-- 排序下拉 -->
+        <div class="d-flex align-items-center gap-2">
+          <span class="small text-muted">排序：</span>
+          <select class="form-select form-select-sm w-auto" id="cost-sort" onchange="renderCostTable()">
+            <option value="default">預設（未設定優先）</option>
+            <option value="name-asc">商品名稱 A→Z</option>
+            <option value="name-desc">商品名稱 Z→A</option>
+            <option value="orders-desc">累計訂單 多→少</option>
+            <option value="orders-asc">累計訂單 少→多</option>
+            <option value="revenue-desc">累計營業額 高→低</option>
+            <option value="revenue-asc">累計營業額 低→高</option>
+            <option value="cost-desc">進貨成本 高→低</option>
+            <option value="cost-asc">進貨成本 低→高</option>
+            <option value="last-desc">最近上傳 新→舊</option>
+            <option value="last-asc">最近上傳 舊→新</option>
+          </select>
+          <!-- 計數標籤 -->
+          <span class="small text-muted" id="cost-count-label"></span>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover product-table mb-0">
+          <thead><tr>
+            <th>商品名稱</th>
+            <th style="cursor:pointer" onclick="toggleCostSort('orders')" title="點擊排序">
+              累計訂單 <i class="bi bi-arrow-down-up text-muted" id="sort-icon-orders" style="font-size:.7rem"></i>
+            </th>
+            <th style="cursor:pointer" onclick="toggleCostSort('revenue')" title="點擊排序">
+              累計營業額 <i class="bi bi-arrow-down-up text-muted" id="sort-icon-revenue" style="font-size:.7rem"></i>
+            </th>
+            <th>進貨成本（元/件）</th>
+            <th style="cursor:pointer" onclick="toggleCostSort('last')" title="點擊排序">
+              最近上傳 <i class="bi bi-arrow-down-up text-muted" id="sort-icon-last" style="font-size:.7rem"></i>
+            </th>
+            <th>狀態</th>
+          </tr></thead>
+          <tbody id="cost-body"><tr><td colspan="6" class="text-center text-muted py-4">載入中...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ③ Excel 匯入 -->
+  <div id="page-upload" class="page">
+    <h4 class="mb-3 fw-bold">Excel 匯入</h4>
+    <div class="row g-3">
+      <div class="col-12 col-lg-7">
+        <div class="chart-card">
+          <h6 class="mb-3">上傳蝦皮廣告報表</h6>
+
+          <!-- 報表日期設定 -->
+          <div class="mb-3 p-3 rounded" style="background:#f8f9fa;border:1px solid #e9ecef">
+            <label class="form-label small fw-semibold mb-2">
+              報表代表的日期
+              <span class="text-muted fw-normal">（蝦皮不含每日日期，請手動指定）</span>
+            </label>
+
+            <!-- 手動日期輸入 -->
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <input type="date" class="form-control form-control-sm" id="report-date" style="max-width:160px" />
+              <span class="text-muted small" id="report-date-label">—</span>
+            </div>
+
+            <!-- 快速選擇：今天 / 昨天 -->
+            <div class="mb-1">
+              <span class="text-muted" style="font-size:.72rem;letter-spacing:.04em">近日</span>
+              <div class="d-flex gap-1 flex-wrap mt-1">
+                <button class="date-preset-btn" onclick="setReportDate('today')">今天</button>
+                <button class="date-preset-btn" onclick="setReportDate('yesterday')">昨天</button>
+                <button class="date-preset-btn" onclick="setReportDate('2days')">前天</button>
+              </div>
+            </div>
+
+            <!-- 快速選擇：本週 -->
+            <div class="mb-1">
+              <span class="text-muted" style="font-size:.72rem;letter-spacing:.04em">本週</span>
+              <div class="d-flex gap-1 flex-wrap mt-1">
+                <button class="date-preset-btn date-preset-week" onclick="setReportDate('this-week-range')">整週</button>
+                <button class="date-preset-btn" onclick="setReportDate('this-mon')">週一</button>
+                <button class="date-preset-btn" onclick="setReportDate('this-tue')">週二</button>
+                <button class="date-preset-btn" onclick="setReportDate('this-wed')">週三</button>
+                <button class="date-preset-btn" onclick="setReportDate('this-thu')">週四</button>
+                <button class="date-preset-btn" onclick="setReportDate('this-fri')">週五</button>
+                <button class="date-preset-btn" onclick="setReportDate('this-sat')">週六</button>
+                <button class="date-preset-btn" onclick="setReportDate('this-sun')">週日</button>
+              </div>
+            </div>
+
+            <!-- 快速選擇：上週 -->
+            <div class="mb-1">
+              <span class="text-muted" style="font-size:.72rem;letter-spacing:.04em">上週</span>
+              <div class="d-flex gap-1 flex-wrap mt-1">
+                <button class="date-preset-btn date-preset-week" onclick="setReportDate('last-week-range')">整週</button>
+                <button class="date-preset-btn" onclick="setReportDate('last-mon')">週一</button>
+                <button class="date-preset-btn" onclick="setReportDate('last-tue')">週二</button>
+                <button class="date-preset-btn" onclick="setReportDate('last-wed')">週三</button>
+                <button class="date-preset-btn" onclick="setReportDate('last-thu')">週四</button>
+                <button class="date-preset-btn" onclick="setReportDate('last-fri')">週五</button>
+                <button class="date-preset-btn" onclick="setReportDate('last-sat')">週六</button>
+                <button class="date-preset-btn" onclick="setReportDate('last-sun')">週日</button>
+              </div>
+            </div>
+
+            <!-- 快速選擇：月份 -->
+            <div class="mb-1">
+              <span class="text-muted" style="font-size:.72rem;letter-spacing:.04em">月份</span>
+              <div class="d-flex gap-1 flex-wrap mt-1">
+                <button class="date-preset-btn" onclick="setReportDate('this-month-start')">本月初</button>
+                <button class="date-preset-btn" onclick="setReportDate('this-month-end')">本月底</button>
+                <button class="date-preset-btn" onclick="setReportDate('last-month-start')">上月初</button>
+                <button class="date-preset-btn" onclick="setReportDate('last-month-end')">上月底</button>
+              </div>
+            </div>
+
+            <!-- 區段時間（自訂起訖）-->
+            <div>
+              <span class="text-muted" style="font-size:.72rem;letter-spacing:.04em">區段時間</span>
+              <div class="d-flex align-items-center gap-2 flex-wrap mt-1">
+                <input type="date" class="form-control form-control-sm" id="range-start" style="max-width:145px"
+                       placeholder="開始日期" oninput="onRangeChange()" />
+                <span class="text-muted small">～</span>
+                <input type="date" class="form-control form-control-sm" id="range-end" style="max-width:145px"
+                       placeholder="結束日期" oninput="onRangeChange()" />
+                <button class="date-preset-btn date-preset-week px-2" onclick="applyRange()" id="range-apply-btn" disabled>套用</button>
+                <button class="date-preset-btn text-danger" onclick="clearRange()" style="border-color:#fca5a5">清除</button>
+              </div>
+              <div class="text-muted mt-1" id="range-hint" style="font-size:.72rem">選取起訖後點「套用」，系統以結束日作為記錄日期</div>
+            </div>
+          </div>
+
+          <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()">
+            <i class="bi bi-file-earmark-excel d-block mb-2"></i>
+            <div class="fw-semibold">點擊或拖曳 Excel 檔案到此</div>
+            <div class="text-muted small mt-1">支援 .xlsx、.xls、.csv</div>
+          </div>
+          <input type="file" id="file-input" accept=".xlsx,.xls,.csv" style="display:none" onchange="uploadFile(this)" />
+          <div id="upload-result" class="mt-3"></div>
+        </div>
+      </div>
+      <div class="col-12 col-lg-5">
+        <div class="chart-card">
+          <h6 class="mb-3">匯入說明</h6>
+          <ol class="small text-muted">
+            <li class="mb-2">蝦皮後台 →「商品廣告」→「匯出數據」→「商品廣告數據」</li>
+            <li class="mb-2">日期範圍建議選<strong>單日</strong>（如 03/01 - 03/01）</li>
+            <li class="mb-2">下載後回到此頁面</li>
+            <li class="mb-2">左側設定「報表代表的日期」（選對應日期）</li>
+            <li>上傳檔案，每日重複累積趨勢數據</li>
+          </ol>
+          <div class="alert alert-warning small mt-2 mb-0 py-2">
+            每週固定上傳一次，折線趨勢圖會逐漸累積！
+          </div>
+          <hr />
+          <div class="small text-muted">
+            <i class="bi bi-shield-check text-success"></i>
+            資料僅儲存於您的本機電腦，不會上傳到任何伺服器。
+          </div>
+        </div>
+        <div class="chart-card mt-3">
+          <h6 class="mb-2">匯入歷史</h6>
+          <div id="import-history" class="small text-muted">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ④ AI 分析 -->
+  <div id="page-ai" class="page">
+    <h4 class="mb-3 fw-bold">AI 分析中心</h4>
+    <div class="row g-3">
+
+      <!-- 每週報告 -->
+      <div class="col-12">
+        <div class="chart-card">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <h6 class="mb-0"><i class="bi bi-calendar-week text-primary"></i> 每週廣告優化建議</h6>
+            <button class="btn btn-sm btn-primary" onclick="generateWeeklyReport()">
+              <i class="bi bi-magic"></i> 產生本週報告
+            </button>
+          </div>
+          <div id="weekly-report" class="ai-report-content text-muted small">
+            點擊「產生本週報告」按鈕，AI 將分析過去7天的廣告數據並給出優化建議。
+          </div>
+        </div>
+      </div>
+
+      <!-- 關鍵字建議 -->
+      <div class="col-12 col-lg-6">
+        <div class="chart-card">
+          <h6 class="mb-3"><i class="bi bi-tags text-warning"></i> 關鍵字建議</h6>
+          <div class="mb-2">
+            <label class="form-label small">選擇商品</label>
+            <select class="form-select form-select-sm" id="keyword-product-select">
+              <option value="">— 請先前往商品成本頁面載入商品 —</option>
+            </select>
+          </div>
+          <button class="btn btn-sm btn-warning w-100 mb-3" onclick="getKeywordSuggestions()">
+            <i class="bi bi-lightbulb"></i> 取得關鍵字建議
+          </button>
+          <div id="keyword-result" class="ai-report-content text-muted small" style="max-height:400px;overflow-y:auto">
+            選擇商品後點擊按鈕
+          </div>
+        </div>
+      </div>
+
+      <!-- 文案優化 -->
+      <div class="col-12">
+        <div class="chart-card">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <h6 class="mb-0"><i class="bi bi-pencil-square text-success"></i> 文案優化</h6>
+            <!-- 模式切換 -->
+            <div class="d-flex gap-1">
+              <button class="date-preset-btn active" id="copy-mode-suggest"
+                      onclick="setCopyMode('suggest',this)">建議分析</button>
+              <button class="date-preset-btn" id="copy-mode-generate"
+                      onclick="setCopyMode('generate',this)">直接生成文案</button>
+            </div>
+          </div>
+
+          <!-- 共用：選商品 -->
+          <div class="mb-2">
+            <label class="form-label small">選擇商品</label>
+            <select class="form-select form-select-sm" id="copy-product-select">
+              <option value="">— 請先前往商品成本頁面載入商品 —</option>
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">現有標題（選填，供 AI 參考）</label>
+            <input type="text" class="form-control form-control-sm" id="copy-title" placeholder="貼上您目前的商品標題" />
+          </div>
+
+          <!-- 直接生成模式的額外欄位 -->
+          <div id="copy-generate-extras" style="display:none">
+            <div class="row g-2 mb-2">
+              <div class="col-5">
+                <label class="form-label small">銷售平台</label>
+                <select class="form-select form-select-sm" id="copy-platform">
+                  <option>蝦皮</option>
+                  <option>酷澎</option>
+                  <option>MOMO</option>
+                  <option>MO+</option>
+                </select>
+              </div>
+              <div class="col-7">
+                <label class="form-label small">商品賣點（選填）</label>
+                <input type="text" class="form-control form-control-sm" id="copy-selling-points"
+                       placeholder="例：防摔、MagSafe相容、台灣製" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 按鈕 -->
+          <div class="d-flex gap-2 mb-3">
+            <button class="btn btn-sm btn-success flex-grow-1" id="copy-btn-suggest"
+                    onclick="getCopySuggestions()">
+              <i class="bi bi-stars"></i> 取得文案建議
+            </button>
+            <button class="btn btn-sm btn-primary flex-grow-1" id="copy-btn-generate"
+                    style="display:none" onclick="generateCopy()">
+              <i class="bi bi-magic"></i> 立即生成文案
+            </button>
+          </div>
+
+          <!-- 建議分析結果 -->
+          <div id="copy-result" class="ai-report-content text-muted small" style="max-height:400px;overflow-y:auto">
+            選擇商品後點擊按鈕
+          </div>
+
+          <!-- 直接生成結果 -->
+          <div id="copy-generate-result" style="display:none"></div>
+        </div>
+      </div>
+
+      <!-- 歷史報告 -->
+      <div class="col-12">
+        <div class="chart-card">
+          <h6 class="mb-2"><i class="bi bi-clock-history"></i> 歷史報告</h6>
+          <div id="history-reports" class="small text-muted">載入中...</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ⑤ 設定 -->
+  <div id="page-settings" class="page">
+    <h4 class="mb-3 fw-bold">系統設定</h4>
+    <div class="row g-3">
+
+      <!-- 賣場管理（全寬） -->
+      <div class="col-12">
+        <div class="chart-card">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <h6 class="mb-0"><i class="bi bi-shop text-primary"></i> 賣場帳號管理</h6>
+            <button class="btn btn-primary btn-sm" onclick="openStoreModal()">
+              <i class="bi bi-plus-lg"></i> 新增賣場
+            </button>
+          </div>
+          <div id="store-list">
+            <div class="text-muted small py-3 text-center">載入中...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- API Key -->
+      <div class="col-12 col-lg-6">
+        <div class="chart-card">
+          <h6 class="mb-3"><i class="bi bi-key text-warning"></i> Claude API Key</h6>
+          <p class="small text-muted">AI 分析功能需要 Claude API Key，請前往 <code>console.anthropic.com</code> 申請。</p>
+          <div class="input-group">
+            <input type="password" class="form-control" id="api-key-input" placeholder="sk-ant-..." />
+            <button class="btn btn-primary" onclick="saveApiKey()">儲存</button>
+          </div>
+          <div id="api-key-result" class="mt-2 small"></div>
+        </div>
+      </div>
+
+      <!-- 資料管理 -->
+      <div class="col-12 col-lg-6">
+        <div class="chart-card">
+          <h6 class="mb-3"><i class="bi bi-database"></i> 資料管理</h6>
+          <p class="small text-muted">廣告數據自動保留最近 <strong>180天</strong>，超過的資料每天凌晨2點自動清除。</p>
+          <div class="alert alert-light small mb-2">
+            <i class="bi bi-info-circle"></i> 資料庫位於：<code>shopee_ads.db</code>（同專案資料夾）
+          </div>
+          <hr/>
+          <h6 class="mb-2 text-danger"><i class="bi bi-trash"></i> 清除目前賣場數據</h6>
+          <p class="small text-muted mb-2">清除後無法復原，僅清除目前使用中的賣場數據，其他賣場不受影響。</p>
+          <button class="btn btn-outline-danger btn-sm" onclick="resetAllData()">清除廣告數據（歸零）</button>
+          <div id="reset-result" class="mt-2 small"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- ── 新增/編輯賣場 Modal ──────────────────────────────── -->
+<div class="modal fade" id="storeModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold" id="storeModalTitle">新增賣場</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="store-edit-id" value="" />
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">賣場名稱 <span class="text-danger">*</span></label>
+          <input type="text" class="form-control form-control-sm" id="store-name" placeholder="例：熊蓋讚3C 蝦皮館" />
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small">帳號 <span class="text-danger">*</span></label>
+            <input type="text" class="form-control form-control-sm" id="store-username" placeholder="登入帳號" />
+          </div>
+          <div class="col-6">
+            <label class="form-label small">密碼（可空白）</label>
+            <input type="password" class="form-control form-control-sm" id="store-password" placeholder="空白=無需密碼" />
+          </div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small">平台</label>
+            <select class="form-select form-select-sm" id="store-platform">
+              <option>蝦皮</option>
+              <option>酷澎</option>
+              <option>MOMO</option>
+              <option>MO+</option>
+              <option>其他</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small">代表色</label>
+            <div class="d-flex gap-1 flex-wrap mt-1" id="store-color-picker">
+              <!-- 色塊由 JS 產生 -->
+            </div>
+            <input type="hidden" id="store-color" value="#0ea5e9" />
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small">備註</label>
+          <input type="text" class="form-control form-control-sm" id="store-note" placeholder="選填" />
+        </div>
+        <div id="store-modal-error" class="text-danger small mt-2"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button class="btn btn-primary btn-sm" onclick="saveStore()">儲存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 切換賣場 Modal ─────────────────────────────────────── -->
+<div class="modal fade" id="switchModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold">切換賣場</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small mb-3">切換到：<strong id="switch-store-name"></strong></p>
+        <div id="switch-pw-group">
+          <label class="form-label small">請輸入此賣場密碼</label>
+          <input type="password" class="form-control form-control-sm" id="switch-password"
+                 placeholder="密碼" onkeydown="if(event.key==='Enter') doSwitch()" />
+        </div>
+        <div id="switch-modal-error" class="text-danger small mt-2"></div>
+        <input type="hidden" id="switch-store-id" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button class="btn btn-primary btn-sm" onclick="doSwitch()">確認切換</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 載入中覆蓋層 -->
+<div class="loading-overlay" id="loading">
+  <div class="spinner-box">
+    <div class="spinner-border text-primary mb-3" role="status"></div>
+    <div id="loading-text">AI 分析中，請稍候...</div>
+  </div>
+</div>
+
+<script>
+// ── 全域狀態 ──────────────────────────────────────────────
+let currentPeriod      = 7;
+let trendChart         = null;
+let roasChart          = null;
+let impressionsChart   = null;
+let clicksChart        = null;
+let ctrChart           = null;
+let allProducts        = [];  // 商品列表快取
+let clicksAlertMap     = {};  // product_id → chg_clicks%（點擊數警示）
+
+// 儀表板日期篩選狀態
+let dashMode      = 'days';  // 'days' | 'custom'
+let dashDays      = 7;
+let dashStartDate = '';
+let dashEndDate   = '';
+
+// 商品排行專用日期篩選狀態
+let rankMode = 'days';  // 'days' | 'week' | 'range'
+let rankDays = 30;      // 預設 30 天
+
+// ── 頁面切換 ─────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('#sidebar .nav-link').forEach(l => l.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+
+  if (name === 'products') { loadProducts(); loadClicksAlertMap(); }
+  if (name === 'ai')       { loadAiHistory(); loadProductsForAi(); }
+  if (name === 'settings') { loadStoreList(); }
+}
+
+// ── 儀表板日期控制 ────────────────────────────────────────
+
+// 組合儀表板 API 的日期 query string
+function dashDateParams() {
+  if (dashMode === 'custom' && dashStartDate && dashEndDate) {
+    return `start_date=${dashStartDate}&end_date=${dashEndDate}`;
+  }
+  return `days=${dashDays}`;
+}
+
+// 快速天數按鈕
+function setDashDays(days, btn) {
+  dashMode  = 'days';
+  dashDays  = days;
+  currentPeriod = days; // 保持相容性
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  // 收起自訂面板
+  document.getElementById('dash-custom-panel').style.setProperty('display','none','important');
+  updateDashLabel();
+  loadDashboard();
+}
+
+// 切換自訂日期面板
+function toggleDashCustom() {
+  const panel = document.getElementById('dash-custom-panel');
+  const isHidden = panel.style.display === 'none' || panel.style.getPropertyValue('display') === 'none';
+  panel.style.setProperty('display', isHidden ? 'flex' : 'none', 'important');
+  if (isHidden) {
+    // 如果已有值就保留，否則預設近 7 天
+    if (!document.getElementById('dash-end').value) {
+      const today = new Date();
+      const prior = new Date(); prior.setDate(today.getDate() - 6);
+      document.getElementById('dash-start').value = fmtDate(prior);
+      document.getElementById('dash-end').value   = fmtDate(today);
+      onDashRangeChange();
+    }
+  }
+}
+
+function cancelDashCustom() {
+  document.getElementById('dash-custom-panel').style.setProperty('display','none','important');
+  // 恢復到快速天數模式
+  dashMode = 'days';
+  document.getElementById(`dash-d-${dashDays}`).classList.add('active');
+  document.getElementById('dash-d-custom').classList.remove('active');
+}
+
+// 自訂日期輸入變動時
+function onDashRangeChange() {
+  const s = document.getElementById('dash-start').value;
+  const e = document.getElementById('dash-end').value;
+  document.getElementById('dash-range-apply').disabled = !(s && e && s <= e);
+}
+
+// 套用自訂日期
+function applyDashRange() {
+  const s = document.getElementById('dash-start').value;
+  const e = document.getElementById('dash-end').value;
+  if (!s || !e || s > e) return;
+  dashMode      = 'custom';
+  dashStartDate = s;
+  dashEndDate   = e;
+  // 清除快速天數高亮，改標記「自訂」按鈕
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('dash-d-custom').classList.add('active');
+  updateDashLabel();
+  loadDashboard();
+}
+
+// 更新副標題標籤
+function updateDashLabel() {
+  const el = document.getElementById('dash-period-label');
+  if (!el) return;
+  if (dashMode === 'custom') {
+    const s = new Date(dashStartDate + 'T00:00:00');
+    const e = new Date(dashEndDate   + 'T00:00:00');
+    el.textContent = `${fmtMD(s)} ～ ${fmtMD(e)}`;
+  } else {
+    el.textContent = `近 ${dashDays} 天`;
+  }
+}
+
+// 舊的 setPeriod 保留相容性（上傳完成後跳轉用）
+function setPeriod(days, btn) {
+  setDashDays(days, btn || document.getElementById(`dash-d-${days}`));
+}
+
+// ── 載入儀表板 ────────────────────────────────────────────
+async function loadDashboard() {
+  updateDashLabel();
+  await Promise.all([loadKpi(), loadTrend(), loadRanking(), loadComparison()]);
+}
+
+// KPI 卡片
+async function loadKpi() {
+  const data = await api(`/api/dashboard/kpi?${dashDateParams()}`);
+  if (!data) return;
+  setText('kpi-spend',   `NT$${fmtNum(data.total_spend)}`);
+  setText('kpi-revenue', `NT$${fmtNum(data.total_revenue)}`);
+  setText('kpi-roas',    data.avg_roas.toFixed(2));
+  setText('kpi-orders',  fmtNum(data.total_orders));
+
+  // CVR：有數值就顯示，否則顯示 —
+  const cvrEl = document.getElementById('kpi-cvr');
+  if (data.avg_cvr > 0) {
+    cvrEl.textContent   = data.avg_cvr.toFixed(2) + '%';
+    // 用顏色區分高低（≥5% 綠、2~5% 黃、<2% 紅）
+    cvrEl.style.color   = data.avg_cvr >= 5 ? '#22c55e'
+                        : data.avg_cvr >= 2 ? '#f59e0b'
+                        :                     '#ef4444';
+  } else {
+    cvrEl.textContent = '—';
+    cvrEl.style.color = '';
+  }
+
+  const profit = data.total_profit;
+  const el = document.getElementById('kpi-profit');
+  el.textContent = `NT$${fmtNum(Math.abs(profit))}`;
+  el.style.color = profit >= 0 ? '#22c55e' : '#ef4444';
+  if (profit < 0) el.textContent = '-' + el.textContent;
+}
+
+// ── 共用：建立單一資料集的柱狀圖（附數據標籤）────────────────────
+function makeBarChart(canvasId, chartRef, labels, values, color, labelFmt, tooltipFmt) {
+  if (chartRef) chartRef.destroy();
+  const ct = document.getElementById(canvasId);
+  if (!ct) return null;
+  return new Chart(ct, {
+    type: 'bar',
+    plugins: [ChartDataLabels],
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: Array.isArray(color)
+          ? color
+          : values.map(() => color),
+        borderRadius: 4,
+        datalabels: {
+          display: ctx => ctx.dataset.data[ctx.dataIndex] > 0,
+          anchor: 'end', align: 'end',
+          color: '#374151',
+          font: { size: 10, weight: '600' },
+          formatter: labelFmt,
+        }
+      }]
+    },
+    options: {
+      responsive: true,
+      layout: { padding: { top: 24 } },
+      plugins: {
+        legend: { display: false },
+        datalabels: {},
+        tooltip: { callbacks: { label: ctx => ` ${tooltipFmt(ctx.parsed.y)}` } }
+      },
+      scales: { y: { ticks: { callback: tooltipFmt } } }
+    }
+  });
+}
+
+// 趨勢圖（每週）
+async function loadTrend() {
+  const rows = await api(`/api/dashboard/trend?${dashDateParams()}`);
+  if (!rows || !rows.length) return;
+
+  const labels  = rows.map(r => r.date);
+  const spends  = rows.map(r => r.spend);
+  const revs    = rows.map(r => r.revenue);
+  const roasArr = rows.map(r => r.roas);
+  const impsArr = rows.map(r => r.impressions);
+  const clksArr = rows.map(r => r.clicks);
+  const ctrArr  = rows.map(r => r.ctr);
+
+  // 資料點 ≤ 3 時用柱狀圖，較多時用折線圖
+  const chartType = rows.length <= 3 ? 'bar' : 'line';
+
+  // ── 每週花費 vs 每週營業額 ──────────────────────────────
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(document.getElementById('trend-chart'), {
+    type: chartType,
+    plugins: [ChartDataLabels],
+    data: {
+      labels,
+      datasets: [
+        {
+          label: '每週花費',
+          data: spends,
+          borderColor: '#ef4444',
+          backgroundColor: chartType === 'bar' ? 'rgba(239,68,68,.7)' : 'rgba(239,68,68,.12)',
+          fill: chartType === 'line',
+          tension: .35, pointRadius: 5, pointHoverRadius: 7,
+          datalabels: {
+            display: ctx => ctx.dataset.data[ctx.dataIndex] > 0,
+            align: 'end', anchor: 'end', offset: 3,
+            color: '#ef4444', font: { size: 10, weight: '600' },
+            formatter: v => 'NT$' + fmtNum(v),
+          }
+        },
+        {
+          label: '每週營業額',
+          data: revs,
+          borderColor: '#22c55e',
+          backgroundColor: chartType === 'bar' ? 'rgba(34,197,94,.7)' : 'rgba(34,197,94,.12)',
+          fill: chartType === 'line',
+          tension: .35, pointRadius: 5, pointHoverRadius: 7,
+          datalabels: {
+            display: ctx => ctx.dataset.data[ctx.dataIndex] > 0,
+            align: 'start', anchor: 'end', offset: 3,
+            color: '#16a34a', font: { size: 10, weight: '600' },
+            formatter: v => 'NT$' + fmtNum(v),
+          }
+        },
+      ]
+    },
+    options: {
+      responsive: true,
+      layout: { padding: { top: 30, bottom: 4 } },
+      plugins: {
+        legend: { position: 'bottom' },
+        datalabels: {},
+        tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}：NT$${fmtNum(ctx.parsed.y)}` } }
+      },
+      scales: { y: { ticks: { callback: v => 'NT$' + fmtNum(v) } } }
+    }
+  });
+
+  // ── 每週 ROAS ─────────────────────────────────────────────
+  roasChart = makeBarChart(
+    'roas-chart', roasChart, labels, roasArr,
+    roasArr.map(v => v >= 3 ? 'rgba(34,197,94,.8)' : v >= 1.5 ? 'rgba(234,179,8,.8)' : 'rgba(239,68,68,.8)'),
+    v => v.toFixed(2),
+    v => v.toFixed(2)
+  );
+
+  // ── 每週瀏覽數 ────────────────────────────────────────────
+  impressionsChart = makeBarChart(
+    'impressions-chart', impressionsChart, labels, impsArr,
+    'rgba(59,130,246,.75)',
+    v => fmtNum(v),
+    v => fmtNum(v) + ' 次'
+  );
+
+  // ── 每週點擊數 ────────────────────────────────────────────
+  clicksChart = makeBarChart(
+    'clicks-chart', clicksChart, labels, clksArr,
+    'rgba(124,58,237,.75)',
+    v => fmtNum(v),
+    v => fmtNum(v) + ' 次'
+  );
+
+  // ── 每週點擊率（CTR）─────────────────────────────────────
+  ctrChart = makeBarChart(
+    'ctr-chart', ctrChart, labels, ctrArr,
+    'rgba(234,88,12,.75)',
+    v => v.toFixed(2) + '%',
+    v => v.toFixed(2) + '%'
+  );
+}
+
+// ── 週次比較狀態 ──────────────────────────────────────────────
+
+// 開關「與前期比較」
+async function onCompareToggle() {
+  const on = document.getElementById('compare-toggle').checked;
+  document.getElementById('compare-mode-panel').style.display = on ? '' : 'none';
+  if (on) await refreshDateOptions();
+  loadRanking();
+}
+
+// 從 API 取得可用上傳日期並填入週次下拉選單
+async function refreshDateOptions() {
+  const dates = await api('/api/dashboard/upload-dates');
+  const currSel = document.getElementById('cmp-curr-date');
+  const prevSel = document.getElementById('cmp-prev-date');
+  if (!dates || !dates.length) {
+    currSel.innerHTML = prevSel.innerHTML = '<option value="">（尚無上傳記錄）</option>';
+    return;
+  }
+
+  // API 回傳由新到舊，反轉成由舊到新，讓第 1 週 = 最早
+  const sorted = [...dates].reverse();   // 舊 → 新
+  const total  = sorted.length;
+
+  const opts = sorted.map((d, i) => {
+    const weekNum = `第 ${i + 1} 週`;
+    return `<option value="${d.date}">${weekNum}：${d.label}</option>`;
+  }).join('');
+  const blank = '<option value="">-- 選擇週次 --</option>';
+
+  currSel.innerHTML = blank + opts;
+  prevSel.innerHTML = blank + opts;
+
+  // 預設：近期 = 最新一週（清單最後），前期 = 次新一週
+  if (total >= 1) currSel.value = sorted[total - 1].date;
+  if (total >= 2) prevSel.value = sorted[total - 2].date;
+
+  // 選好後直接觸發比較
+  if (total >= 2) loadRanking();
+}
+
+// ── 商品排行日期篩選控制 ─────────────────────────────────────────
+
+// 切換三種模式
+function setRankMode(mode, btn) {
+  rankMode = mode;
+  ['days','week','range'].forEach(m => {
+    document.getElementById(`rank-mode-${m}`).classList.toggle('active', m === mode);
+    const panel = document.getElementById(`rank-panel-${m}`);
+    // 用 style.display 控制（HTML 預設用 !important display:none 隱藏非 days 面板）
+    panel.style.setProperty('display', m === mode ? 'flex' : 'none', 'important');
+  });
+  if (mode === 'week') loadRankWeekOptions();
+  else loadRanking();
+}
+
+// 快速天數按鈕
+function setRankDays(days, btn) {
+  rankDays = days;
+  document.querySelectorAll('#rank-panel-days .date-preset-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  loadRanking();
+}
+
+// 載入週次選單（與 comparison 共用上傳日期 API）
+async function loadRankWeekOptions() {
+  const dates = await api('/api/dashboard/upload-dates');
+  const sel   = document.getElementById('rank-week-sel');
+  if (!dates || !dates.length) {
+    sel.innerHTML = '<option value="">（尚無上傳記錄）</option>';
+    return;
+  }
+  const sorted = [...dates].reverse();  // 由舊到新
+  const total  = sorted.length;
+  sel.innerHTML = '<option value="">-- 選擇週次 --</option>' +
+    sorted.map((d, i) => `<option value="${d.date}">第 ${i+1} 週：${d.label}</option>`).join('');
+  // 預設選最新一週
+  if (total >= 1) { sel.value = sorted[total - 1].date; loadRanking(); }
+}
+
+// 自訂區間：四個欄位填完才啟用套用
+function onRankRangeChange() {
+  const s = document.getElementById('rank-start').value;
+  const e = document.getElementById('rank-end').value;
+  document.getElementById('rank-range-apply').disabled = !(s && e && s <= e);
+}
+
+// 組合 products-ranking API URL
+function rankingApiUrl(sort) {
+  if (rankMode === 'days') {
+    return `/api/dashboard/products-ranking?days=${rankDays}&sort_by=${sort}`;
+  }
+  if (rankMode === 'week') {
+    const d = document.getElementById('rank-week-sel').value;
+    if (!d) return null;
+    return `/api/dashboard/products-ranking?end_date=${d}&sort_by=${sort}`;
+  }
+  // range
+  const s = document.getElementById('rank-start').value;
+  const e = document.getElementById('rank-end').value;
+  if (!s || !e || s > e) return null;
+  return `/api/dashboard/products-ranking?start_date=${s}&end_date=${e}&sort_by=${sort}`;
+}
+
+// ── 商品排行（支援與前期比較）───────────────────────────────────
+async function loadRanking() {
+  const sort         = document.getElementById('sort-select').value;
+  const doCompare    = document.getElementById('compare-toggle').checked;
+  const tbody        = document.getElementById('ranking-body');
+  const thead        = document.getElementById('ranking-thead');
+  const compareLabel = document.getElementById('ranking-compare-label');
+
+  if (doCompare) {
+    // ── 週次比較模式 ──────────────────────────────────────
+    const curr = document.getElementById('cmp-curr-date').value;
+    const prev = document.getElementById('cmp-prev-date').value;
+
+    // 兩個都選才執行；否則顯示提示
+    if (!curr || !prev) {
+      if (compareLabel) compareLabel.textContent = '請從上方選擇要比較的兩個週次';
+      thead.innerHTML = normalRankingHead();
+      tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">請選擇要比較的兩個週次</td></tr>';
+      return;
+    }
+    if (curr === prev) {
+      if (compareLabel) compareLabel.textContent = '近期與前期不能選同一週';
+      return;
+    }
+
+    let url = `/api/dashboard/products-comparison?sort_by=${sort}&mode=dates&curr_date=${curr}&prev_date=${prev}`;
+
+    const data = await api(url);
+    if (!data || !data.products || !data.products.length) {
+      thead.innerHTML = normalRankingHead();
+      tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">尚無數據，或前期無可比較資料</td></tr>';
+      if (compareLabel) compareLabel.textContent = '';
+      return;
+    }
+
+    if (compareLabel) compareLabel.textContent =
+      `近期：${data.curr_period}　vs　前期：${data.prev_period}`;
+
+    // 比較模式表頭（含瀏覽數/點擊數/CTR/CVR）
+    const bg = { spend:'#fff8f0', rev:'#f0fdf4', roas:'#eff6ff', order:'#f5f3ff', imp:'#eff6ff', clk:'#fdf4ff', ctr:'#fff7ed', cvr:'#f0fdf4' };
+    thead.innerHTML = `<tr>
+      <th rowspan="2" style="min-width:110px">商品名稱</th>
+      <th colspan="2" class="text-center" style="background:${bg.spend}">花費</th>
+      <th colspan="2" class="text-center" style="background:${bg.rev}">營業額</th>
+      <th colspan="2" class="text-center" style="background:${bg.roas}">ROAS</th>
+      <th colspan="2" class="text-center" style="background:${bg.order}">訂單</th>
+      <th colspan="2" class="text-center" style="background:${bg.imp}">瀏覽數</th>
+      <th colspan="2" class="text-center" style="background:${bg.clk}">點擊數</th>
+      <th colspan="2" class="text-center" style="background:${bg.ctr}">CTR</th>
+      <th colspan="2" class="text-center" style="background:${bg.cvr}">轉換率</th>
+      <th rowspan="2">毛利</th>
+    </tr><tr>
+      ${['spend','rev','roas','order','imp','clk','ctr','cvr'].map(k => `
+        <th style="background:${bg[k]};font-size:.7rem">近期</th>
+        <th style="background:${bg[k]};font-size:.7rem">變化</th>`).join('')}
+    </tr>`;
+
+    tbody.innerHTML = data.products.map(r => {
+      const roasClass   = r.roas >= 3 ? 'roas-good' : r.roas >= 1.5 ? 'roas-ok' : 'roas-bad';
+      const profitColor = r.profit >= 0 ? '#22c55e' : '#ef4444';
+      const name        = r.product_name.length > 18 ? r.product_name.slice(0, 18) + '…' : r.product_name;
+      return `<tr data-pid="${r.product_id}">
+        <td title="${r.product_name}">${clicksAlertDot(r.product_id, r.chg_clicks)}${name}</td>
+        <td>NT$${fmtNum(r.spend)}<span class="prev-val">前：NT$${fmtNum(r.prev_spend)}</span></td>
+        <td>${deltaHtml(r.chg_spend)}</td>
+        <td>NT$${fmtNum(r.revenue)}<span class="prev-val">前：NT$${fmtNum(r.prev_revenue)}</span></td>
+        <td>${deltaHtml(r.chg_revenue)}</td>
+        <td><span class="roas-badge ${roasClass}">${r.roas.toFixed(2)}</span>
+            <span class="prev-val">前：${r.prev_roas.toFixed(2)}</span></td>
+        <td>${deltaHtml(r.chg_roas)}</td>
+        <td>${fmtNum(r.orders)}<span class="prev-val">前：${fmtNum(r.prev_orders)}</span></td>
+        <td>${deltaHtml(r.chg_orders)}</td>
+        <td>${fmtNum(r.impressions)}<span class="prev-val">前：${fmtNum(r.prev_imps)}</span></td>
+        <td>${deltaHtml(r.chg_imps)}</td>
+        <td>${fmtNum(r.clicks)}<span class="prev-val">前：${fmtNum(r.prev_clicks)}</span></td>
+        <td>${deltaHtml(r.chg_clicks)}</td>
+        <td>${r.ctr.toFixed(2)}%<span class="prev-val">前：${r.prev_ctr.toFixed(2)}%</span></td>
+        <td>${deltaHtml(r.chg_ctr)}</td>
+        <td>${(r.cvr ?? 0).toFixed(2)}%<span class="prev-val">前：${(r.prev_cvr ?? 0).toFixed(2)}%</span></td>
+        <td>${deltaHtml(r.chg_cvr)}</td>
+        <td style="color:${profitColor};font-weight:600">NT$${fmtNum(r.profit)}</td>
+      </tr>`;
+    }).join('');
+
+  } else {
+    // ── 一般模式 ──────────────────────────────────────────
+    if (compareLabel) compareLabel.textContent = '';
+    thead.innerHTML = normalRankingHead();
+
+    const url = rankingApiUrl(sort);
+    if (!url) {
+      tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">請選擇日期週期</td></tr>';
+      return;
+    }
+    const data = await api(url);
+    // 後端回傳 {products:[], period:""} 格式
+    const rows = data?.products ?? data ?? [];
+
+    // 更新標題旁的期間標籤
+    const periodEl = document.getElementById('ranking-period-label');
+    if (periodEl) periodEl.textContent = data?.period ? `（${data.period}）` : '';
+
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">此期間無數據</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(r => {
+      const roasClass   = r.roas >= 3 ? 'roas-good' : r.roas >= 1.5 ? 'roas-ok' : 'roas-bad';
+      const profitColor = r.profit >= 0 ? '#22c55e' : '#ef4444';
+      const name        = r.product_name.length > 28 ? r.product_name.slice(0, 28) + '…' : r.product_name;
+      return `<tr data-pid="${r.product_id}">
+        <td title="${r.product_name}">${clicksAlertDot(r.product_id, null)}${name}</td>
+        <td>NT$${fmtNum(r.spend)}</td>
+        <td>NT$${fmtNum(r.revenue)}</td>
+        <td><span class="roas-badge ${roasClass}">${r.roas.toFixed(2)}</span></td>
+        <td>${r.orders}</td>
+        <td>${fmtNum(r.impressions)}</td>
+        <td>${fmtNum(r.clicks)}</td>
+        <td>${r.ctr.toFixed(2)}%</td>
+        <td>${(r.cvr ?? 0).toFixed(2)}%</td>
+        <td style="color:${profitColor};font-weight:600">NT$${fmtNum(r.profit)}</td>
+      </tr>`;
+    }).join('');
+  }
+}
+
+// ── 點擊數警示 ─────────────────────────────────────────────
+
+// 背景載入「自動比對最近兩次上傳」的點擊數變化，建立警示地圖
+async function loadClicksAlertMap() {
+  const data = await api('/api/dashboard/products-comparison?mode=auto&sort_by=clicks');
+  if (!data?.products) return;
+  clicksAlertMap = {};
+  data.products.forEach(p => { clicksAlertMap[p.product_id] = p.chg_clicks; });
+  // 地圖建好後重新渲染（讓已顯示的表格補上燈號）
+  const tbody = document.getElementById('ranking-body');
+  if (tbody && tbody.querySelector('[data-pid]')) loadRanking();
+}
+
+// 點擊數提示燈 HTML
+// chgClicks：比較模式直接傳入 r.chg_clicks；一般模式傳 null 則從地圖查
+function clicksAlertDot(productId, chgClicks) {
+  const chg = (chgClicks !== null && chgClicks !== undefined)
+    ? chgClicks
+    : (clicksAlertMap[productId] ?? null);
+  if (chg === null) return '';           // 無前期可比較
+  if (chg <= -15) {
+    // 紅燈：點擊數下降 ≥ 15%
+    return `<span class="clicks-alert-dot" title="⚠️ 點擊數較前期下降 ${Math.abs(chg).toFixed(1)}%"></span>`;
+  }
+  if (chg <= -5) {
+    // 黃燈：點擊數下降 5～15%（輕微警示）
+    return `<span class="clicks-alert-dot clicks-alert-warn" title="點擊數較前期下降 ${Math.abs(chg).toFixed(1)}%"></span>`;
+  }
+  return '';  // 正常或上升不顯示
+}
+
+// 一般模式表頭（含瀏覽數、點擊數、CTR、CVR）
+function normalRankingHead() {
+  return `<tr>
+    <th>商品名稱</th><th>花費</th><th>營業額</th><th>ROAS</th>
+    <th>訂單</th><th>瀏覽數</th><th>點擊數</th><th>CTR</th><th>轉換率</th><th>毛利</th>
+  </tr>`;
+}
+
+// delta 數值 HTML（帶顏色箭頭）
+function deltaHtml(chg) {
+  if (chg === null || chg === undefined) return '<span class="delta-flat">—</span>';
+  if (chg > 0)  return `<span class="delta-up">▲ ${chg}%</span>`;
+  if (chg < 0)  return `<span class="delta-down">▼ ${Math.abs(chg)}%</span>`;
+  return `<span class="delta-flat">─ 0%</span>`;
+}
+
+// ── 近期 vs 前期對比 ──────────────────────────────────────────
+let cmpMode = 'days';
+let cmpDays = 7;
+
+// 切換三大模式（快速天數 / 選週次 / 自訂區間）
+function setCmpMode(mode, btn) {
+  cmpMode = mode;
+  // 更新上方模式按鈕
+  ['days','week','range'].forEach(m => {
+    document.getElementById(`cmp-mode-${m}`).classList.toggle('active', m === mode);
+    document.getElementById(`cmp-panel-${m}`).style.display = m === mode ? '' : 'none';
+  });
+  if (mode === 'week') loadCmpWeekOptions();
+  else loadComparison();
+}
+
+// 快速天數按鈕
+function setCmpDays(days, btn) {
+  cmpDays = days;
+  document.querySelectorAll('#cmp-panel-days .date-preset-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  loadComparison();
+}
+
+// 載入「選週次」下拉選單
+async function loadCmpWeekOptions() {
+  const dates = await api('/api/dashboard/upload-dates');
+  const currSel = document.getElementById('cmp-week-curr');
+  const prevSel = document.getElementById('cmp-week-prev');
+  if (!dates || !dates.length) {
+    currSel.innerHTML = prevSel.innerHTML = '<option value="">（尚無上傳記錄）</option>';
+    return;
+  }
+  // 由舊到新（第 1 週 = 最早）
+  const sorted = [...dates].reverse();
+  const total  = sorted.length;
+  const opts   = sorted.map((d, i) =>
+    `<option value="${d.date}">第 ${i+1} 週：${d.label}</option>`
+  ).join('');
+  const blank  = '<option value="">-- 選擇週次 --</option>';
+  currSel.innerHTML = blank + opts;
+  prevSel.innerHTML = blank + opts;
+  // 預設：近期=最新，前期=次新
+  if (total >= 1) currSel.value = sorted[total - 1].date;
+  if (total >= 2) prevSel.value = sorted[total - 2].date;
+  if (total >= 2) loadComparison();
+}
+
+// 自訂區間四個日期框變動時，確認都填齊才啟用「套用」
+function onCmpRangeChange() {
+  const filled = ['cmp-curr-start','cmp-curr-end','cmp-prev-start','cmp-prev-end']
+    .every(id => document.getElementById(id).value);
+  document.getElementById('cmp-range-apply').disabled = !filled;
+}
+
+async function loadComparison() {
+  const container = document.getElementById('compare-row');
+  const labelEl   = document.getElementById('compare-period-label');
+
+  // ── 依模式組 URL ──────────────────────────────────────────
+  let url = '/api/dashboard/summary-comparison';
+
+  if (cmpMode === 'days') {
+    url += `?mode=days&days=${cmpDays}`;
+
+  } else if (cmpMode === 'week') {
+    const curr = document.getElementById('cmp-week-curr').value;
+    const prev = document.getElementById('cmp-week-prev').value;
+    if (!curr || !prev) {
+      container.innerHTML = '<div class="text-muted small">請選擇近期與前期週次</div>';
+      if (labelEl) labelEl.textContent = '';
+      return;
+    }
+    if (curr === prev) {
+      container.innerHTML = '<div class="text-warning small">近期與前期不能選同一週</div>';
+      return;
+    }
+    url += `?mode=dates&curr_date=${curr}&prev_date=${prev}`;
+
+  } else {  // range
+    const cs = document.getElementById('cmp-curr-start').value;
+    const ce = document.getElementById('cmp-curr-end').value;
+    const ps = document.getElementById('cmp-prev-start').value;
+    const pe = document.getElementById('cmp-prev-end').value;
+    if (!cs || !ce || !ps || !pe) {
+      container.innerHTML = '<div class="text-muted small">請填寫近期與前期的日期區間後按「套用比較」</div>';
+      if (labelEl) labelEl.textContent = '';
+      return;
+    }
+    url += `?mode=range&curr_start_date=${cs}&curr_end_date=${ce}&prev_start_date=${ps}&prev_end_date=${pe}`;
+  }
+
+  const data = await api(url);
+  if (!data) return;
+
+  // 副標題
+  if (labelEl) {
+    labelEl.textContent = data.this_period !== '－'
+      ? `（近期 ${data.this_period}  vs  前期 ${data.last_period}）`
+      : '（尚無資料）';
+  }
+
+  const items = [
+    { key: 'spend',   label: '廣告花費',      prefix: 'NT$', fmt: fmtNum },
+    { key: 'revenue', label: '廣告營業額',     prefix: 'NT$', fmt: fmtNum },
+    { key: 'orders',  label: '廣告訂單數',     prefix: '',    fmt: v => String(v) },
+    { key: 'roas',    label: 'ROAS',          prefix: '',    fmt: v => Number(v).toFixed(2) },
+    { key: 'cvr',     label: '訂單轉換率 CVR', prefix: '',    fmt: v => Number(v).toFixed(2) + '%' },
+  ];
+
+  container.innerHTML = items.map(item => {
+    const chg = data.change[item.key];
+    let chgHtml = '';
+    if (chg !== null && chg !== undefined) {
+      const cls = chg > 0 ? 'change up' : chg < 0 ? 'change down' : '';
+      chgHtml = `<div class="${cls}">${chg > 0 ? '▲' : chg < 0 ? '▼' : '─'} ${Math.abs(chg)}%</div>`;
+    } else {
+      chgHtml = `<div class="text-muted" style="font-size:.75rem">前期無資料</div>`;
+    }
+    return `<div class="compare-item">
+      <div class="label small text-muted">${item.label}</div>
+      <div class="fw-bold">${item.prefix}${item.fmt(data.this_week[item.key])}</div>
+      <div class="text-muted" style="font-size:.75rem">前期：${item.prefix}${item.fmt(data.last_week[item.key])}</div>
+      ${chgHtml}
+    </div>`;
+  }).join('');
+}
+
+// ── 商品成本 ──────────────────────────────────────────────
+let costFilter  = 'all';   // 'all' | 'unset' | 'set'
+let costSortCol = '';      // 目前欄位排序（'orders'|'revenue'|'last'|''）
+let costSortDir = 1;       // 1 = 升冪, -1 = 降冪
+
+async function loadProducts() {
+  const rows = await api('/api/products/');
+  const tbody = document.getElementById('cost-body');
+  if (!rows || !rows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">尚無商品，請先匯入廣告 Excel</td></tr>';
+    return;
+  }
+  allProducts = rows;
+  renderCostTable();
+}
+
+// 渲染商品成本表格（套用搜尋 / 篩選 / 排序）
+function renderCostTable() {
+  const tbody   = document.getElementById('cost-body');
+  const keyword = (document.getElementById('cost-search')?.value || '').trim().toLowerCase();
+  const sortSel = document.getElementById('cost-sort')?.value || 'default';
+
+  // 1. 篩選
+  let rows = allProducts.filter(r => {
+    if (costFilter === 'unset' && r.has_cost)  return false;
+    if (costFilter === 'set'   && !r.has_cost) return false;
+    if (keyword && !r.product_name.toLowerCase().includes(keyword)) return false;
+    return true;
+  });
+
+  // 2. 排序（欄位標題點擊優先；若無則用下拉選單）
+  const sortKey = costSortCol || sortSel;
+  rows = [...rows].sort((a, b) => {
+    switch (sortKey) {
+      case 'orders-desc': return b.total_orders - a.total_orders;
+      case 'orders-asc':  return a.total_orders - b.total_orders;
+      case 'orders':      return costSortDir * (a.total_orders - b.total_orders);
+      case 'revenue-desc': return b.total_revenue - a.total_revenue;
+      case 'revenue-asc':  return a.total_revenue - b.total_revenue;
+      case 'revenue':     return costSortDir * (a.total_revenue - b.total_revenue);
+      case 'cost-desc':   return b.cost_per_unit - a.cost_per_unit;
+      case 'cost-asc':    return a.cost_per_unit - b.cost_per_unit;
+      case 'last-desc':   return (b.last_seen || '').localeCompare(a.last_seen || '');
+      case 'last-asc':    return (a.last_seen || '').localeCompare(b.last_seen || '');
+      case 'last':        return costSortDir * (a.last_seen || '').localeCompare(b.last_seen || '');
+      case 'name-asc':    return a.product_name.localeCompare(b.product_name);
+      case 'name-desc':   return b.product_name.localeCompare(a.product_name);
+      default:            // 'default'：未設定優先，再依營業額降冪
+        if (a.has_cost !== b.has_cost) return a.has_cost ? 1 : -1;
+        return b.total_revenue - a.total_revenue;
+    }
+  });
+
+  // 3. 更新計數標籤
+  const label = document.getElementById('cost-count-label');
+  if (label) label.textContent = `共 ${rows.length} 件商品`;
+
+  // 4. 無結果
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">沒有符合條件的商品</td></tr>';
+    return;
+  }
+
+  // 5. 渲染列
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td><span title="${r.product_name}">${r.product_name.length > 35 ? r.product_name.slice(0,35)+'…' : r.product_name}</span></td>
+      <td>${r.total_orders}</td>
+      <td>NT$${fmtNum(r.total_revenue)}</td>
+      <td>
+        <div class="input-group input-group-sm" style="max-width:200px">
+          <span class="input-group-text">NT$</span>
+          <input type="number" class="form-control" id="cost-${r.product_id}"
+            value="${r.cost_per_unit}" min="0" placeholder="輸入成本" />
+          <button class="btn btn-outline-primary" onclick="saveCost('${r.product_id}','${escapeAttr(r.product_name)}')">儲存</button>
+        </div>
+      </td>
+      <td>${r.last_seen || '-'}</td>
+      <td>${r.has_cost ? '<span class="badge bg-success">已設定</span>' : '<span class="badge bg-warning text-dark">未設定</span>'}</td>
+    </tr>`).join('');
+}
+
+// 切換篩選狀態（全部 / 未設定 / 已設定）
+function setCostFilter(filter, btn) {
+  costFilter = filter;
+  // 更新按鈕 active 樣式
+  ['cost-filter-all', 'cost-filter-unset', 'cost-filter-set'].forEach(id => {
+    document.getElementById(id)?.classList.remove('active');
+  });
+  btn.classList.add('active');
+  renderCostTable();
+}
+
+// 欄位標題點擊排序（切換升/降冪）
+function toggleCostSort(col) {
+  if (costSortCol === col) {
+    costSortDir *= -1;   // 同一欄再點 → 切換方向
+  } else {
+    costSortCol = col;
+    costSortDir = -1;    // 新欄位預設降冪（大→小）
+  }
+  // 重設下拉選單為預設，避免衝突
+  const sel = document.getElementById('cost-sort');
+  if (sel) sel.value = 'default';
+  // 更新排序圖示
+  ['orders', 'revenue', 'last'].forEach(c => {
+    const icon = document.getElementById(`sort-icon-${c}`);
+    if (!icon) return;
+    if (c === costSortCol) {
+      icon.className = costSortDir === -1
+        ? 'bi bi-sort-down text-primary'
+        : 'bi bi-sort-up text-primary';
+    } else {
+      icon.className = 'bi bi-arrow-down-up text-muted';
+      icon.style.fontSize = '.7rem';
+    }
+  });
+  renderCostTable();
+}
+
+async function saveCost(productId, productName) {
+  const cost = parseFloat(document.getElementById(`cost-${productId}`).value);
+  if (isNaN(cost) || cost < 0) { alert('請輸入有效的成本金額'); return; }
+  const res = await api('/api/products/cost', 'POST', { product_id: productId, product_name: productName, cost_per_unit: cost });
+  if (res?.success) { showToast('✅ ' + res.message); loadProducts(); }
+}
+
+// ── Excel 上傳 ────────────────────────────────────────────
+function setupDragDrop() {
+  const zone = document.getElementById('upload-zone');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) processUpload(file);
+  });
+}
+
+// ── 輔助：Date → "YYYY-MM-DD"（本地時間，避免時區偏移）──────────
+function fmtDate(d) {
+  const yyyy = d.getFullYear();
+  const mm   = String(d.getMonth() + 1).padStart(2, '0');
+  const dd2  = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd2}`;
+}
+// 日期 → "M/D"
+function fmtMD(d) { return `${d.getMonth()+1}/${d.getDate()}`; }
+
+// ── 設定「記錄日期」並更新 label ─────────────────────────────────
+function setRecordDate(dateObj, labelText) {
+  document.getElementById('report-date').value = fmtDate(dateObj);
+  const labelEl = document.getElementById('report-date-label');
+  if (labelEl) labelEl.textContent = labelText;
+}
+
+function setReportDate(preset) {
+  const d   = new Date();
+  const dow = d.getDay(); // 0=週日 … 6=週六
+
+  // 把 JS 的 0=週日 轉成 1=週一…7=週日
+  const todayWd = dow === 0 ? 7 : dow;
+
+  // 本週第 wd 天（wd: 1=週一…7=週日）
+  function thisWeekDay(wd) {
+    const r = new Date(d);
+    r.setDate(d.getDate() + (wd - todayWd));
+    return r;
+  }
+  function lastWeekDay(wd) {
+    const r = thisWeekDay(wd);
+    r.setDate(r.getDate() - 7);
+    return r;
+  }
+
+  let result = new Date(d);
+  let label  = '今天';
+
+  switch (preset) {
+    case 'today':    label = '今天';  break;
+    case 'yesterday': result.setDate(d.getDate()-1); label = '昨天'; break;
+    case '2days':     result.setDate(d.getDate()-2); label = '前天'; break;
+
+    // ── 本週各天 ──
+    case 'this-mon': result = thisWeekDay(1); label = '本週一'; break;
+    case 'this-tue': result = thisWeekDay(2); label = '本週二'; break;
+    case 'this-wed': result = thisWeekDay(3); label = '本週三'; break;
+    case 'this-thu': result = thisWeekDay(4); label = '本週四'; break;
+    case 'this-fri': result = thisWeekDay(5); label = '本週五'; break;
+    case 'this-sat': result = thisWeekDay(6); label = '本週六'; break;
+    case 'this-sun': result = thisWeekDay(7); label = '本週日'; break;
+
+    // ── 本週整週：記錄日=本週日，range 輸入框同步顯示 ──
+    case 'this-week-range': {
+      const mon = thisWeekDay(1);
+      const sun = thisWeekDay(7);
+      result = sun;
+      label  = `本週整週（${fmtMD(mon)}～${fmtMD(sun)}，記錄於${fmtMD(sun)}）`;
+      // 同步填入區段輸入框（僅顯示用）
+      document.getElementById('range-start').value = fmtDate(mon);
+      document.getElementById('range-end').value   = fmtDate(sun);
+      onRangeChange(false); // 更新套用按鈕狀態，但不覆蓋 label
+      break;
+    }
+
+    // ── 上週各天 ──
+    case 'last-mon': result = lastWeekDay(1); label = '上週一'; break;
+    case 'last-tue': result = lastWeekDay(2); label = '上週二'; break;
+    case 'last-wed': result = lastWeekDay(3); label = '上週三'; break;
+    case 'last-thu': result = lastWeekDay(4); label = '上週四'; break;
+    case 'last-fri': result = lastWeekDay(5); label = '上週五'; break;
+    case 'last-sat': result = lastWeekDay(6); label = '上週六'; break;
+    case 'last-sun': result = lastWeekDay(7); label = '上週日'; break;
+
+    // ── 上週整週：記錄日=上週日 ──
+    case 'last-week-range': {
+      const mon = lastWeekDay(1);
+      const sun = lastWeekDay(7);
+      result = sun;
+      label  = `上週整週（${fmtMD(mon)}～${fmtMD(sun)}，記錄於${fmtMD(sun)}）`;
+      document.getElementById('range-start').value = fmtDate(mon);
+      document.getElementById('range-end').value   = fmtDate(sun);
+      onRangeChange(false);
+      break;
+    }
+
+    // ── 月份 ──
+    case 'this-month-start':
+      result = new Date(d.getFullYear(), d.getMonth(), 1);
+      label  = `本月初（${result.getMonth()+1}/1）`; break;
+    case 'this-month-end':
+      result = new Date(d.getFullYear(), d.getMonth()+1, 0);
+      label  = `本月底（${result.getMonth()+1}/${result.getDate()}）`; break;
+    case 'last-month-start':
+      result = new Date(d.getFullYear(), d.getMonth()-1, 1);
+      label  = `上月初（${result.getMonth()+1}/1）`; break;
+    case 'last-month-end':
+      result = new Date(d.getFullYear(), d.getMonth(), 0);
+      label  = `上月底（${result.getMonth()+1}/${result.getDate()}）`; break;
+  }
+
+  setRecordDate(result, label);
+
+  // 視覺反饋：標記已選按鈕
+  document.querySelectorAll('.date-preset-btn').forEach(btn => btn.classList.remove('active'));
+  if (typeof event !== 'undefined' && event && event.target) {
+    event.target.classList.add('active');
+  }
+}
+
+// ── 區段時間邏輯 ─────────────────────────────────────────────────
+
+// 當起訖日期輸入框變動時呼叫
+// updateLabel=true 時同步更新 label（避免被整週按鈕覆蓋）
+function onRangeChange(updateLabel = true) {
+  const s = document.getElementById('range-start').value;
+  const e = document.getElementById('range-end').value;
+  const btn = document.getElementById('range-apply-btn');
+
+  if (s && e && s <= e) {
+    btn.disabled = false;
+    if (updateLabel) {
+      // 預覽提示：尚未套用
+      const ds = new Date(s + 'T00:00:00');
+      const de = new Date(e + 'T00:00:00');
+      document.getElementById('range-hint').textContent =
+        `${fmtMD(ds)} ～ ${fmtMD(de)}，點「套用」後記錄日期將設為 ${fmtMD(de)}`;
+    }
+  } else {
+    btn.disabled = true;
+    if (updateLabel) {
+      document.getElementById('range-hint').textContent =
+        s && e && s > e
+          ? '⚠ 結束日期不能早於開始日期'
+          : '選取起訖後點「套用」，系統以結束日作為記錄日期';
+    }
+  }
+}
+
+// 套用區段時間：以結束日作為 report_date
+function applyRange() {
+  const s = document.getElementById('range-start').value;
+  const e = document.getElementById('range-end').value;
+  if (!s || !e || s > e) return;
+
+  const ds = new Date(s + 'T00:00:00');
+  const de = new Date(e + 'T00:00:00');
+  const label = `${fmtMD(ds)}～${fmtMD(de)}（記錄於${fmtMD(de)}）`;
+  setRecordDate(de, label);
+
+  // 更新提示文字
+  document.getElementById('range-hint').textContent =
+    `已套用：記錄日期 = ${e}`;
+
+  // 標記所有快捷鈕取消，套用按鈕高亮
+  document.querySelectorAll('.date-preset-btn').forEach(btn => btn.classList.remove('active'));
+  document.getElementById('range-apply-btn').classList.add('active');
+}
+
+// 清除區段時間欄位
+function clearRange() {
+  document.getElementById('range-start').value = '';
+  document.getElementById('range-end').value   = '';
+  document.getElementById('range-apply-btn').disabled = true;
+  document.getElementById('range-apply-btn').classList.remove('active');
+  document.getElementById('range-hint').textContent =
+    '選取起訖後點「套用」，系統以結束日作為記錄日期';
+}
+
+function uploadFile(input) {
+  if (input.files[0]) processUpload(input.files[0]);
+}
+
+async function processUpload(file) {
+  const resultEl  = document.getElementById('upload-result');
+  const reportDate = document.getElementById('report-date').value;
+  resultEl.innerHTML = '<div class="spinner-border spinner-border-sm"></div> 上傳中...';
+  const form = new FormData();
+  form.append('file', file);
+  if (reportDate) form.append('report_date', reportDate);
+  try {
+    const res = await fetch('/api/upload/excel', { method: 'POST', body: form });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      resultEl.innerHTML = `<div class="alert alert-success small">${data.message}</div>`;
+      // 上傳成功 → 自動重新載入儀表板數據並切換到最適合的期間
+      setTimeout(() => {
+        const days = getDashboardDays(reportDate);
+        currentPeriod = days;
+        document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+        const btns = document.querySelectorAll('.period-btn');
+        const labels = [7, 30, 90, 180];
+        const idx = labels.indexOf(days);
+        if (idx >= 0 && btns[idx]) btns[idx].classList.add('active');
+        loadDashboard();
+      }, 500);
+    } else {
+      resultEl.innerHTML = `<div class="alert alert-danger small"><strong>錯誤：</strong><pre class="mb-0">${data.detail || data.message}</pre></div>`;
+    }
+  } catch(e) {
+    resultEl.innerHTML = `<div class="alert alert-danger small">上傳失敗：${e.message}</div>`;
+  }
+}
+
+function getDashboardDays(reportDate) {
+  // 根據報表日期，自動選擇能涵蓋該日期的最小期間
+  if (!reportDate) return 30;
+  const today  = new Date();
+  const rDate  = new Date(reportDate);
+  const diffDays = Math.ceil((today - rDate) / (1000 * 60 * 60 * 24));
+  if (diffDays <= 7)   return 7;
+  if (diffDays <= 30)  return 30;
+  if (diffDays <= 90)  return 90;
+  return 180;
+}
+
+// ── AI 分析 ────────────────────────────────────────────────
+function loadProductsForAi() {
+  const selK = document.getElementById('keyword-product-select');
+  const selC = document.getElementById('copy-product-select');
+  if (!allProducts.length) {
+    api('/api/products/').then(rows => {
+      if (!rows) return;
+      allProducts = rows;
+      fillProductSelect(selK, rows);
+      fillProductSelect(selC, rows);
+    });
+  } else {
+    fillProductSelect(selK, allProducts);
+    fillProductSelect(selC, allProducts);
+  }
+}
+
+function fillProductSelect(sel, products) {
+  sel.innerHTML = '<option value="">— 請選擇商品 —</option>' +
+    products.map(p => `<option value="${p.product_id}" data-name="${escapeAttr(p.product_name)}">${p.product_name.slice(0,40)}</option>`).join('');
+}
+
+async function generateWeeklyReport() {
+  showLoading('AI 分析中，請稍候（約15-30秒）...');
+  const res = await api('/api/ai/weekly-report', 'POST', {});
+  hideLoading();
+  const el = document.getElementById('weekly-report');
+  if (res?.success) {
+    el.innerHTML = marked.parse(res.report);
+    loadAiHistory();
+  } else {
+    el.innerHTML = `<div class="text-danger">產生失敗：${res?.detail || '請確認 Claude API Key 已設定'}</div>`;
+  }
+}
+
+async function getKeywordSuggestions() {
+  const sel = document.getElementById('keyword-product-select');
+  if (!sel.value) { alert('請先選擇商品'); return; }
+  const name = sel.options[sel.selectedIndex].getAttribute('data-name');
+  showLoading('分析關鍵字中...');
+  const res = await api('/api/ai/keyword-suggestions', 'POST', { product_id: sel.value, product_name: name });
+  hideLoading();
+  const el = document.getElementById('keyword-result');
+  if (res?.success) el.innerHTML = marked.parse(res.suggestions);
+  else el.innerHTML = `<div class="text-danger">失敗：${res?.detail || '請確認 API Key'}</div>`;
+}
+
+// 切換文案模式（建議分析 / 直接生成）
+function setCopyMode(mode, btn) {
+  ['copy-mode-suggest','copy-mode-generate'].forEach(id =>
+    document.getElementById(id).classList.remove('active'));
+  btn.classList.add('active');
+
+  const isGenerate = mode === 'generate';
+  document.getElementById('copy-generate-extras').style.display = isGenerate ? '' : 'none';
+  document.getElementById('copy-btn-suggest').style.display     = isGenerate ? 'none' : '';
+  document.getElementById('copy-btn-generate').style.display    = isGenerate ? '' : 'none';
+  document.getElementById('copy-result').style.display          = isGenerate ? 'none' : '';
+  document.getElementById('copy-generate-result').style.display = isGenerate ? '' : 'none';
+}
+
+async function getCopySuggestions() {
+  const sel   = document.getElementById('copy-product-select');
+  const title = document.getElementById('copy-title').value;
+  if (!sel.value) { alert('請先選擇商品'); return; }
+  const name = sel.options[sel.selectedIndex].getAttribute('data-name');
+  showLoading('分析文案中...');
+  const res = await api('/api/ai/copy-suggestions', 'POST', {
+    product_id: sel.value, product_name: name, current_title: title });
+  hideLoading();
+  const el = document.getElementById('copy-result');
+  if (res?.success) el.innerHTML = marked.parse(res.suggestions);
+  else el.innerHTML = `<div class="text-danger">失敗：${res?.detail || '請確認 API Key'}</div>`;
+}
+
+// ── 直接生成文案 ───────────────────────────────────────────
+async function generateCopy() {
+  const sel = document.getElementById('copy-product-select');
+  if (!sel.value) { alert('請先選擇商品'); return; }
+  const name     = sel.options[sel.selectedIndex].getAttribute('data-name');
+  const title    = document.getElementById('copy-title').value;
+  const platform = document.getElementById('copy-platform').value;
+  const points   = document.getElementById('copy-selling-points').value;
+
+  showLoading('生成文案中，請稍候...');
+  const res = await api('/api/ai/generate-copy', 'POST', {
+    product_id:     sel.value,
+    product_name:   name,
+    platform,
+    current_title:  title,
+    selling_points: points,
+  });
+  hideLoading();
+
+  const el = document.getElementById('copy-generate-result');
+  if (!res?.success) {
+    el.innerHTML = `<div class="text-danger mt-2">失敗：${res?.detail || '請確認 API Key'}</div>`;
+    return;
+  }
+
+  // 渲染標題區塊
+  const titleLabels = ['規格型標題', '促銷型標題', '痛點型標題'];
+  const titlesHtml  = res.titles.map((t, i) => t ? `
+    <div class="copy-block">
+      <div class="copy-block-header">
+        <span class="label"><i class="bi bi-type-h1 me-1"></i>${titleLabels[i]}</span>
+        <button class="btn btn-outline-secondary btn-copy-sm" onclick="copyText(this, ${JSON.stringify(t)})">
+          <i class="bi bi-clipboard me-1"></i>複製
+        </button>
+      </div>
+      <div class="copy-block-body title-body">${escapeHtml(t)}</div>
+    </div>` : '').join('');
+
+  // 渲染描述區塊
+  const descHtml = res.description ? `
+    <div class="copy-block">
+      <div class="copy-block-header">
+        <span class="label"><i class="bi bi-card-text me-1"></i>商品描述（可直接貼上）</span>
+        <button class="btn btn-outline-secondary btn-copy-sm"
+                onclick="copyText(this, ${JSON.stringify(res.description)})">
+          <i class="bi bi-clipboard me-1"></i>複製全文
+        </button>
+      </div>
+      <div class="copy-block-body">${escapeHtml(res.description)}</div>
+    </div>` : '';
+
+  // 渲染標籤區塊
+  const tagsHtml = res.tags?.length ? `
+    <div class="copy-block">
+      <div class="copy-block-header">
+        <span class="label"><i class="bi bi-tags me-1"></i>搜尋標籤（點擊單個複製）</span>
+        <button class="btn btn-outline-secondary btn-copy-sm"
+                onclick="copyText(this, ${JSON.stringify(res.tags.join(', '))})">
+          <i class="bi bi-clipboard me-1"></i>複製全部
+        </button>
+      </div>
+      <div class="tags-wrap">
+        ${res.tags.map(t => `<span class="copy-tag" onclick="copySingleTag(this,'${escapeAttr(t)}')">${escapeHtml(t)}</span>`).join('')}
+      </div>
+    </div>` : '';
+
+  el.innerHTML = titlesHtml + descHtml + tagsHtml;
+}
+
+// 複製文字到剪貼簿（附按鈕反饋）
+async function copyText(btn, text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    const orig = btn.innerHTML;
+    btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>已複製';
+    btn.classList.replace('btn-outline-secondary', 'btn-success');
+    setTimeout(() => {
+      btn.innerHTML = orig;
+      btn.classList.replace('btn-success', 'btn-outline-secondary');
+    }, 2000);
+  } catch {
+    // 降級方案
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+  }
+}
+
+// 點擊單個標籤複製
+async function copySingleTag(el, text) {
+  try { await navigator.clipboard.writeText(text); } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+  }
+  el.classList.add('copied');
+  const orig = el.textContent;
+  el.textContent = '✓ ' + orig;
+  setTimeout(() => { el.classList.remove('copied'); el.textContent = orig; }, 1500);
+}
+
+// HTML 跳脫（防止 XSS）
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+            .replace(/"/g,'&quot;').replace(/\n/g,'<br>');
+}
+
+async function loadAiHistory() {
+  const rows = await api('/api/ai/reports?limit=5');
+  const el = document.getElementById('history-reports');
+  if (!rows || !rows.length) { el.textContent = '尚無歷史報告'; return; }
+  const typeLabel = { weekly: '每週報告', keyword: '關鍵字建議', copy: '文案建議', generate_copy: '生成文案' };
+  el.innerHTML = rows.map(r => `
+    <div class="mb-2 p-2 border rounded" style="cursor:pointer" onclick="this.querySelector('.report-body').classList.toggle('d-none')">
+      <span class="badge bg-secondary me-2">${typeLabel[r.report_type] || r.report_type}</span>
+      <span class="text-muted">${r.created_at}</span>
+      <div class="report-body d-none mt-2 ai-report-content">${marked.parse(r.content)}</div>
+    </div>`).join('');
+}
+
+// ── 設定 ─────────────────────────────────────────────────
+async function resetAllData() {
+  if (!confirm('確定要清除所有廣告數據嗎？\n此操作無法復原，儀表板將完全歸零。')) return;
+  const res = await api('/api/upload/reset', 'DELETE', {});
+  const el  = document.getElementById('reset-result');
+  if (res?.success) {
+    el.innerHTML = '<span class="text-success">已清除，儀表板已歸零。</span>';
+    loadDashboard();
+  } else {
+    el.innerHTML = `<span class="text-danger">失敗：${res?.detail || '請重試'}</span>`;
+  }
+}
+
+async function saveApiKey() {
+  const key = document.getElementById('api-key-input').value.trim();
+  if (!key.startsWith('sk-ant-')) { alert('API Key 格式錯誤，應以 sk-ant- 開頭'); return; }
+  const res = await api(`/api/ai/update-api-key?api_key=${encodeURIComponent(key)}`, 'POST', {});
+  const el = document.getElementById('api-key-result');
+  if (res?.success) el.innerHTML = '<span class="text-success">✅ 已儲存</span>';
+  else el.innerHTML = `<span class="text-danger">失敗：${res?.detail}</span>`;
+}
+
+// ── 賣場管理 ──────────────────────────────────────────────
+
+const STORE_COLORS = ['#0ea5e9','#22c55e','#f59e0b','#ef4444',
+                      '#8b5cf6','#ec4899','#14b8a6','#f97316'];
+
+// 初始化（頁面載入時）
+async function initStoreIndicator() {
+  const s = await api('/api/stores/current');
+  if (!s) return;
+  document.getElementById('store-name-label').textContent     = s.name;
+  document.getElementById('store-platform-label').textContent = s.platform || '';
+  document.getElementById('store-color-dot').style.background = s.color || '#0ea5e9';
+}
+
+// 載入設定頁賣場清單
+async function loadStoreList() {
+  const stores = await api('/api/stores/');
+  const el = document.getElementById('store-list');
+  if (!stores || !stores.length) {
+    el.innerHTML = '<div class="text-muted small text-center py-2">尚無賣場</div>';
+    return;
+  }
+  el.innerHTML = stores.map(s => `
+    <div class="d-flex align-items-center gap-3 py-2 px-2 rounded mb-1
+         ${s.is_current ? 'bg-light border border-primary' : 'border border-transparent'}">
+      <span style="width:12px;height:12px;border-radius:50%;background:${s.color};flex-shrink:0"></span>
+      <div class="flex-grow-1 min-width-0">
+        <div class="fw-semibold small">${s.name}
+          ${s.is_current ? '<span class="badge bg-primary ms-1" style="font-size:.65rem">使用中</span>' : ''}
+        </div>
+        <div class="text-muted" style="font-size:.72rem">${s.platform} ｜ 帳號：${s.username}
+          ${s.has_password ? '🔒' : '<span class="text-success">無密碼</span>'}
+        </div>
+      </div>
+      <div class="d-flex gap-1 flex-shrink-0">
+        ${!s.is_current ? `
+        <button class="btn btn-sm btn-outline-primary" style="font-size:.75rem;padding:.2rem .6rem"
+                onclick="openSwitchModal(${s.id},'${s.name.replace(/'/g,"\\'")}',${s.has_password})">切換</button>
+        ` : ''}
+        <button class="btn btn-sm btn-outline-secondary" style="font-size:.75rem;padding:.2rem .5rem"
+                onclick="openStoreModal(${s.id})"><i class="bi bi-pencil"></i></button>
+        ${!s.is_current ? `
+        <button class="btn btn-sm btn-outline-danger" style="font-size:.75rem;padding:.2rem .5rem"
+                onclick="deleteStore(${s.id},'${s.name.replace(/'/g,"\\'")}')"><i class="bi bi-trash"></i></button>
+        ` : ''}
+      </div>
+    </div>`).join('');
+}
+
+// 開啟新增/編輯 Modal
+async function openStoreModal(editId = null) {
+  document.getElementById('store-modal-error').textContent = '';
+  document.getElementById('store-edit-id').value = editId || '';
+  document.getElementById('storeModalTitle').textContent = editId ? '編輯賣場' : '新增賣場';
+
+  // 產生色塊
+  const picker = document.getElementById('store-color-picker');
+  picker.innerHTML = STORE_COLORS.map(c => `
+    <span onclick="selectStoreColor('${c}',this)"
+          data-color="${c}"
+          style="display:inline-block;width:20px;height:20px;border-radius:50%;background:${c};
+                 cursor:pointer;border:2px solid transparent;transition:.1s"
+          title="${c}"></span>`).join('');
+
+  if (editId) {
+    const stores = await api('/api/stores/');
+    const s = stores?.find(x => x.id === editId);
+    if (s) {
+      document.getElementById('store-name').value     = s.name;
+      document.getElementById('store-username').value = s.username;
+      document.getElementById('store-password').value = '';
+      document.getElementById('store-platform').value = s.platform;
+      document.getElementById('store-note').value     = s.note;
+      document.getElementById('store-color').value    = s.color;
+      selectStoreColor(s.color, picker.querySelector(`[data-color="${s.color}"]`));
+    }
+  } else {
+    document.getElementById('store-name').value     = '';
+    document.getElementById('store-username').value = '';
+    document.getElementById('store-password').value = '';
+    document.getElementById('store-platform').value = '蝦皮';
+    document.getElementById('store-note').value     = '';
+    document.getElementById('store-color').value    = '#0ea5e9';
+    selectStoreColor('#0ea5e9', picker.querySelector('[data-color="#0ea5e9"]'));
+  }
+  new bootstrap.Modal(document.getElementById('storeModal')).show();
+}
+
+// 選擇代表色
+function selectStoreColor(color, el) {
+  document.getElementById('store-color').value = color;
+  document.querySelectorAll('#store-color-picker span').forEach(s => {
+    s.style.border = '2px solid transparent';
+    s.style.transform = 'scale(1)';
+  });
+  if (el) {
+    el.style.border = '2px solid #333';
+    el.style.transform = 'scale(1.2)';
+  }
+}
+
+// 儲存賣場（新增或編輯）
+async function saveStore() {
+  const errEl  = document.getElementById('store-modal-error');
+  const editId = document.getElementById('store-edit-id').value;
+  const body   = {
+    name:     document.getElementById('store-name').value.trim(),
+    username: document.getElementById('store-username').value.trim(),
+    password: document.getElementById('store-password').value,
+    platform: document.getElementById('store-platform').value,
+    color:    document.getElementById('store-color').value,
+    note:     document.getElementById('store-note').value.trim(),
+  };
+  if (!body.name)     { errEl.textContent = '請填寫賣場名稱'; return; }
+  if (!body.username) { errEl.textContent = '請填寫帳號'; return; }
+
+  const url    = editId ? `/api/stores/${editId}` : '/api/stores/';
+  const method = editId ? 'PUT' : 'POST';
+  const res    = await api(url, method, body);
+  if (res?.success) {
+    bootstrap.Modal.getInstance(document.getElementById('storeModal'))?.hide();
+    showToast('✅ ' + res.message);
+    loadStoreList();
+    initStoreIndicator();
+  } else {
+    errEl.textContent = res?.detail || '儲存失敗';
+  }
+}
+
+// 刪除賣場
+async function deleteStore(id, name) {
+  if (!confirm(`確定要刪除賣場「${name}」嗎？\n⚠️ 該賣場的廣告數據不會一併刪除。`)) return;
+  const res = await api(`/api/stores/${id}`, 'DELETE');
+  if (res?.success) { showToast('✅ ' + res.message); loadStoreList(); }
+  else alert(res?.detail || '刪除失敗');
+}
+
+// 開啟切換賣場 Modal
+function openSwitchModal(storeId, storeName, hasPassword) {
+  document.getElementById('switch-store-id').value    = storeId;
+  document.getElementById('switch-store-name').textContent = storeName;
+  document.getElementById('switch-modal-error').textContent = '';
+  document.getElementById('switch-password').value   = '';
+  // 若無密碼，隱藏密碼輸入框
+  document.getElementById('switch-pw-group').style.display = hasPassword ? '' : 'none';
+  new bootstrap.Modal(document.getElementById('switchModal')).show();
+  if (hasPassword) setTimeout(() => document.getElementById('switch-password').focus(), 300);
+}
+
+// 執行切換
+async function doSwitch() {
+  const storeId  = parseInt(document.getElementById('switch-store-id').value);
+  const password = document.getElementById('switch-password').value;
+  const errEl    = document.getElementById('switch-modal-error');
+  errEl.textContent = '';
+  const res = await api('/api/stores/switch', 'POST', { store_id: storeId, password });
+  if (res?.success) {
+    bootstrap.Modal.getInstance(document.getElementById('switchModal'))?.hide();
+    showToast(`✅ ${res.message}`);
+    // 更新指示器
+    document.getElementById('store-name-label').textContent     = res.name;
+    document.getElementById('store-platform-label').textContent = res.platform;
+    document.getElementById('store-color-dot').style.background = res.color;
+    // 重新整理清單與儀表板
+    loadStoreList();
+    loadDashboard();
+  } else {
+    errEl.textContent = res?.detail || '切換失敗';
+  }
+}
+
+// ── 工具函數 ──────────────────────────────────────────────
+async function api(url, method = 'GET', body = null) {
+  try {
+    const opts = { method, headers: { 'Content-Type': 'application/json' } };
+    if (body !== null && method !== 'GET') opts.body = JSON.stringify(body);
+    const res = await fetch(url, opts);
+    // 未登入或 Session 過期 → 跳轉登入頁
+    if (res.status === 401) {
+      window.location.replace('/login.html');
+      return null;
+    }
+    return await res.json();
+  } catch (e) { console.error('API error', url, e); return null; }
+}
+
+function setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
+function fmtNum(n) { return Math.round(n).toLocaleString('zh-TW'); }
+function escapeAttr(s) { return (s || '').replace(/"/g, '&quot;'); }
+
+function showLoading(msg) {
+  document.getElementById('loading-text').textContent = msg;
+  document.getElementById('loading').classList.add('show');
+}
+function hideLoading() { document.getElementById('loading').classList.remove('show'); }
+
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'position-fixed bottom-0 end-0 p-3';
+  t.style.zIndex = 9999;
+  t.innerHTML = `<div class="toast show align-items-center text-white bg-success border-0" role="alert">
+    <div class="d-flex"><div class="toast-body">${msg}</div>
+    <button class="btn-close btn-close-white me-2 m-auto" onclick="this.closest('.position-fixed').remove()"></button></div></div>`;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+// ── 登出 ──────────────────────────────────────────────────
+async function logout() {
+  await fetch('/api/auth/logout', { method: 'POST' });
+  window.location.replace('/login.html');
+}
+
+// ── 初始化 ────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  // 先確認登入狀態；未登入會被 api() 跳轉到 /login.html
+  const me = await api('/api/auth/me');
+  if (!me) return;   // 已跳轉，不繼續執行
+
+  setupDragDrop();
+  initStoreIndicator();   // 載入目前賣場指示器
+  loadDashboard();
+  // 預設報表日期為今天
+  setReportDate('today');
+});
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
